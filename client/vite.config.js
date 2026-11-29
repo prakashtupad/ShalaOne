@@ -9,13 +9,13 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icons/*.png', 'images/logo.jpg'],
+      includeAssets: ['images/shalaone-logo.jpg', 'images/logo.jpg'],
       manifest: {
-        name: 'Shri Siddharoodha English Medium School — KES Portal',
-        short_name: 'KES School',
+        name: 'ShalaOne (ಶಾಲಾ ಒನ್) — School SaaS & Portal',
+        short_name: 'ShalaOne',
         description:
-          "Khanatti Education Society's Shri Siddharoodha English Medium School — Official School & Parent Portal",
-        start_url: '/portal/login',
+          'ShalaOne (ಶಾಲಾ ಒನ್) — One App for the Entire School: Website + ERP + Parent & Teacher PWA',
+        start_url: '/',
         scope: '/',
         display: 'standalone',
         orientation: 'portrait-primary',
@@ -23,22 +23,10 @@ export default defineConfig({
         background_color: '#F8FAFC',
         icons: [
           {
-            src: '/icons/icon-192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
-          {
-            src: '/icons/icon-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
-          {
-            src: '/images/logo.jpg',
+            src: '/images/shalaone-logo.jpg',
             sizes: '512x512',
             type: 'image/jpeg',
-            purpose: 'any',
+            purpose: 'any maskable',
           },
         ],
       },

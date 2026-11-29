@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
+import { useTenant } from '../context/TenantContext';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { isNativeMobileRole } from '../utils/nativeMobileRole';
 
@@ -86,21 +88,31 @@ export default function InstallPwaBanner() {
     }
   };
 
+  const { school } = useTenant();
+  const location = useLocation();
+  const isTenantRoute = location.pathname.startsWith('/s/');
+  const appTitle = isTenantRoute
+    ? `Install ${school?.name || SCHOOL_INFO.shortName} App`
+    : 'Install ShalaOne (ಶಾಲಾ ಒನ್) App';
+  const appLogo = isTenantRoute
+    ? school?.branding?.logoUrl || '/images/logo.jpg'
+    : '/images/shalaone-logo.jpg';
+
   return (
     <div
       role="region"
-      aria-label="Install KES School App"
+      aria-label={appTitle}
       className="md:hidden fixed bottom-[72px] left-3 right-3 z-40 bg-[#1A365D] text-white rounded-2xl border border-[#D97706]/60 shadow-2xl p-3 flex items-center justify-between gap-2.5"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <img
-          src={SCHOOL_INFO.logoUrl || '/images/logo.jpg'}
-          alt="KES School App"
+          src={appLogo}
+          alt={appTitle}
           className="w-10 h-10 rounded-xl object-contain bg-white p-0.5 border border-[#D97706] flex-shrink-0"
         />
         <div className="min-w-0">
           <div className="text-xs font-bold text-white truncate">
-            Install KES School App
+            {appTitle}
           </div>
           {deferredPrompt ? (
             <div className="text-[10.5px] text-slate-200 truncate">

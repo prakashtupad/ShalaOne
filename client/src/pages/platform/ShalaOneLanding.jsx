@@ -105,10 +105,16 @@ export default function ShalaOneLanding() {
     );
   }, [schools, searchQuery]);
 
-  const activeSchool = useMemo(
-    () => schools.find((s) => s.slug === selectedSlug) || filteredSchools[0] || null,
-    [schools, selectedSlug, filteredSchools]
+  const isSearching = searchQuery.trim().length > 0;
+  const displayedSchools = useMemo(
+    () => (isSearching ? filteredSchools : filteredSchools.slice(0, 3)),
+    [isSearching, filteredSchools]
   );
+
+  const activeSchool = useMemo(() => {
+    if (filteredSchools.length === 0) return null;
+    return filteredSchools.find((s) => s.slug === selectedSlug) || filteredSchools[0];
+  }, [filteredSchools, selectedSlug]);
 
   const handleOpenSchool = (slug, pathSuffix = '') => {
     if (!slug) return;
@@ -236,18 +242,18 @@ export default function ShalaOneLanding() {
                     />
                   </div>
 
-                  {/* Selectable School List */}
+                  {/* Selectable School List (max 3 shown by default; search to find more) */}
                   <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
                     {loading ? (
                       <div className="p-4 text-center text-xs text-slate-500">
                         Loading registered schools...
                       </div>
-                    ) : filteredSchools.length === 0 ? (
+                    ) : displayedSchools.length === 0 ? (
                       <div className="p-4 text-center text-xs text-slate-500">
                         No schools match “{searchQuery}”.
                       </div>
                     ) : (
-                      filteredSchools.map((s) => {
+                      displayedSchools.map((s) => {
                         const isSelected = activeSchool?.slug === s.slug;
                         return (
                           <button
@@ -294,13 +300,20 @@ export default function ShalaOneLanding() {
                     )}
                   </div>
 
-                  {/* Dual Action Row (Mobile & Desktop friendly) */}
+                  {/* Search hint when more than 3 schools exist */}
+                  {!isSearching && schools.length > 3 && (
+                    <p className="text-[11px] text-slate-500 text-center">
+                      Showing top 3 of {schools.length} schools — type in the search box to find more.
+                    </p>
+                  )}
+
+                  {/* Dual Action Row (Disabled when no matching school) */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <button
                       type="button"
                       disabled={!activeSchool}
                       onClick={() => handleOpenSchool(activeSchool?.slug)}
-                      className="sm:col-span-8 py-2.5 sm:py-3 px-4 rounded-xl bg-[#D97706] hover:bg-amber-700 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.99]"
+                      className="sm:col-span-8 py-2.5 sm:py-3 px-4 rounded-xl bg-[#D97706] hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#D97706] text-white font-semibold text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.99]"
                     >
                       <span>Open School Website</span>
                       <ArrowRight className="w-4 h-4" />
@@ -309,7 +322,7 @@ export default function ShalaOneLanding() {
                       type="button"
                       disabled={!activeSchool}
                       onClick={() => handleOpenSchool(activeSchool?.slug, '/portal/login')}
-                      className="sm:col-span-4 py-2.5 sm:py-3 px-3 rounded-xl bg-[#1A365D] hover:bg-[#0F2342] disabled:opacity-50 text-white font-semibold text-xs sm:text-sm shadow-sm inline-flex items-center justify-center gap-1.5 transition-all"
+                      className="sm:col-span-4 py-2.5 sm:py-3 px-3 rounded-xl bg-[#1A365D] hover:bg-[#0F2342] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#1A365D] text-white font-semibold text-xs sm:text-sm shadow-sm inline-flex items-center justify-center gap-1.5 transition-all"
                     >
                       <Lock className="w-3.5 h-3.5 text-amber-300" />
                       <span>Portal Login</span>
