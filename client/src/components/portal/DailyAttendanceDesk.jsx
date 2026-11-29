@@ -97,7 +97,8 @@ export default function DailyAttendanceDesk() {
   const [isHoliday, setIsHoliday] = useState(false);
   const [holidayInfo, setHolidayInfo] = useState(null);
   const [overrideHoliday, setOverrideHoliday] = useState(false);
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdmin =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

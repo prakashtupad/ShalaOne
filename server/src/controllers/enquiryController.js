@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Enquiry = require('../models/Enquiry');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const { sendEnquiryNotification } = require('../services/mailService');
 const memoryStore = require('../utils/memoryStore');
 
@@ -108,12 +109,15 @@ exports.createEnquiry = async (req, res) => {
       });
     }
 
-    // 2. Fail-Safe Persistence: Generate ObjectId and Reference Code (`KES-<last 6 chars of _id>`)
+    // 2. Fail-Safe Persistence: Generate ObjectId and Reference Code (`<PREFIX>-<last 6 chars of _id>`)
+    const schoolId = req.schoolId || KES_SCHOOL_ID;
+    const prefix = (req.school?.schoolCode || 'KES').split('_')[0].slice(0, 6);
     const docId = new mongoose.Types.ObjectId();
-    const referenceId = `KES-${docId.toString().slice(-6).toUpperCase()}`;
+    const referenceId = `${prefix}-${docId.toString().slice(-6).toUpperCase()}`;
 
     const enquiryPayload = {
       _id: docId,
+      schoolId,
       referenceId,
       guardianName: resolvedGuardianName,
       studentName: resolvedStudentName,

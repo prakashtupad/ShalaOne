@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   ClipboardList,
   Users,
@@ -9,10 +9,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTenant } from '../../context/TenantContext';
 import { SCHOOL_INFO } from '../../constants/schoolData';
 
 export default function OverviewDashboard() {
   const { token, user } = useAuth();
+  const { school } = useTenant();
+  const { schoolSlug } = useParams();
+  const portalPrefix = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
   const [stats, setStats] = useState({
     totalEnquiries: 0,
     newEnquiries: 0,
@@ -46,7 +50,7 @@ export default function OverviewDashboard() {
       value: stats.totalEnquiries,
       sub: `${stats.newEnquiries} new leads`,
       icon: ClipboardList,
-      to: '/portal/admin',
+      to: `${portalPrefix}/admin`,
       color: 'bg-brand-navy text-white',
     },
     {
@@ -54,7 +58,7 @@ export default function OverviewDashboard() {
       value: stats.studentCount ?? 0,
       sub: 'Student directory',
       icon: GraduationCap,
-      to: '/portal/students',
+      to: `${portalPrefix}/students`,
       color: 'bg-white text-brand-navy border border-slate-200',
     },
     {
@@ -62,7 +66,7 @@ export default function OverviewDashboard() {
       value: `₹${Number(stats.totalFeeCollected ?? 0).toLocaleString('en-IN')}`,
       sub: `${stats.paidStudentCount ?? 0} Paid • ${stats.pendingFeeCount ?? 0} Pending`,
       icon: IndianRupee,
-      to: '/portal/students',
+      to: `${portalPrefix}/students`,
       color: 'bg-emerald-50 text-emerald-950 border border-emerald-200',
     },
     {
@@ -70,7 +74,7 @@ export default function OverviewDashboard() {
       value: stats.staffCount,
       sub: 'Active accounts',
       icon: Users,
-      to: '/portal/staff',
+      to: `${portalPrefix}/staff`,
       color: 'bg-white text-brand-navy border border-slate-200',
     },
     {
@@ -78,7 +82,7 @@ export default function OverviewDashboard() {
       value: stats.homeworkCount,
       sub: `${stats.noticesCount} active notices`,
       icon: BookOpen,
-      to: '/portal/teacher',
+      to: `${portalPrefix}/teacher`,
       color: 'bg-white text-brand-navy border border-slate-200',
     },
   ];
@@ -95,12 +99,12 @@ export default function OverviewDashboard() {
             Welcome, {user?.fullName}
           </h2>
           <p className="text-xs text-slate-300 mt-0.5">
-            {SCHOOL_INFO.schoolName} ({SCHOOL_INFO.registrationNo})
+            {school?.name || SCHOOL_INFO.schoolName} ({school?.regNo || SCHOOL_INFO.registrationNo})
           </p>
         </div>
 
         <Link
-          to="/portal/admin"
+          to={`${portalPrefix}/admin`}
           className="bg-brand-gold hover:bg-brand-goldLight text-brand-navyDark font-bold px-4 py-2 rounded-lg shadow transition text-xs whitespace-nowrap"
         >
           Admissions Desk →

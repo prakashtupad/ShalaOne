@@ -1,15 +1,27 @@
 import React, { useId } from 'react';
+import { useTenant } from '../../context/TenantContext';
 
 let htmlUidCounter = 0;
 
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 /**
  * Pure vector SVG Official Institutional Rubber Stamp Seal (No raster image required).
- * Renders crisp concentric Navy rings, curved circular text, open book + knowledge lamp,
- * "KHANATTI (MUDALGI TQ)", and "ESTD. 2025".
  */
-function buildOfficialStampSvgInner(uid) {
+function buildOfficialStampSvgInner(uid, meta = {}) {
   const topArcId = `kes-stamp-top-${uid}`;
   const bottomArcId = `kes-stamp-bot-${uid}`;
+  const color = meta.primaryColor || '#1A365D';
+  const topText = escapeXml((meta.societyName || "KHANATTI EDUCATION SOCIETY'S").toUpperCase().slice(0, 32));
+  const botText = escapeXml((meta.schoolName || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL').toUpperCase().slice(0, 40));
+  const locText = escapeXml((meta.district || 'KHANATTI').toUpperCase().slice(0, 18));
+  const estdText = escapeXml(`ESTD. ${meta.estdYear || '2025'}`);
 
   return `
     <defs>
@@ -18,49 +30,46 @@ function buildOfficialStampSvgInner(uid) {
     </defs>
 
     <!-- Concentric Rubber Stamp Rings -->
-    <circle cx="64" cy="64" r="61" fill="#ffffff" fill-opacity="0.88" stroke="#1A365D" stroke-width="2.4" />
-    <circle cx="64" cy="64" r="57.5" fill="none" stroke="#1A365D" stroke-width="0.9" />
-    <circle cx="64" cy="64" r="39.5" fill="none" stroke="#1A365D" stroke-width="1.35" />
+    <circle cx="64" cy="64" r="61" fill="#ffffff" fill-opacity="0.88" stroke="${color}" stroke-width="2.4" />
+    <circle cx="64" cy="64" r="57.5" fill="none" stroke="${color}" stroke-width="0.9" />
+    <circle cx="64" cy="64" r="39.5" fill="none" stroke="${color}" stroke-width="1.35" />
 
     <!-- Side Separator Dots -->
-    <circle cx="14.5" cy="64" r="1.8" fill="#1A365D" />
-    <circle cx="113.5" cy="64" r="1.8" fill="#1A365D" />
+    <circle cx="14.5" cy="64" r="1.8" fill="${color}" />
+    <circle cx="113.5" cy="64" r="1.8" fill="${color}" />
 
     <!-- Top Curved Text -->
-    <text font-family="Arial, Helvetica, sans-serif" font-size="6.9" font-weight="700" fill="#1A365D" letter-spacing="0.9">
-      <textPath href="#${topArcId}" startOffset="50%" text-anchor="middle">KHANATTI EDUCATION SOCIETY&apos;S</textPath>
+    <text font-family="Arial, Helvetica, sans-serif" font-size="6.9" font-weight="700" fill="${color}" letter-spacing="0.9">
+      <textPath href="#${topArcId}" startOffset="50%" text-anchor="middle">${topText}</textPath>
     </text>
 
     <!-- Bottom Curved Text -->
-    <text font-family="Arial, Helvetica, sans-serif" font-size="5.35" font-weight="700" fill="#1A365D" letter-spacing="0.45">
-      <textPath href="#${bottomArcId}" startOffset="50%" text-anchor="middle">SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL</textPath>
+    <text font-family="Arial, Helvetica, sans-serif" font-size="5.35" font-weight="700" fill="${color}" letter-spacing="0.45">
+      <textPath href="#${bottomArcId}" startOffset="50%" text-anchor="middle">${botText}</textPath>
     </text>
 
     <!-- Inner Top Location -->
-    <text x="64" y="38.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="6.6" font-weight="800" fill="#1A365D" letter-spacing="0.5">KHANATTI</text>
-    <text x="64" y="45.8" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="5.4" font-weight="700" fill="#1A365D" letter-spacing="0.3">(MUDALGI TQ)</text>
+    <text x="64" y="38.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="6.6" font-weight="800" fill="${color}" letter-spacing="0.5">${locText}</text>
 
     <!-- Center Emblem: Knowledge Flame (Jyoti) & Open Book -->
-    <!-- Flame -->
-    <path d="M64 49.5 C66.8 53.5, 67.5 57, 64 60.2 C60.5 57, 61.2 53.5, 64 49.5 Z" fill="#1A365D" />
+    <path d="M64 49.5 C66.8 53.5, 67.5 57, 64 60.2 C60.5 57, 61.2 53.5, 64 49.5 Z" fill="${color}" />
     <path d="M64 53.2 C65.2 55.2, 65.4 57.2, 64 58.6 C62.6 57.2, 62.8 55.2, 64 53.2 Z" fill="#ffffff" />
-    <!-- Lamp Bowl -->
-    <path d="M56.5 62.5 Q64 60.5 71.5 62.5 Q69.5 68.2 64 68.8 Q58.5 68.2 56.5 62.5 Z" fill="#1A365D" />
-    <!-- Open Book Pages -->
-    <path d="M47 64 C52.5 62, 58.5 63.5, 64 67.5 C69.5 63.5, 75.5 62, 81 64 L81 79.5 C75.5 77.5, 69.5 79, 64 82.2 C58.5 79, 52.5 77.5, 47 79.5 Z" fill="none" stroke="#1A365D" stroke-width="1.9" stroke-linejoin="round" />
-    <line x1="64" y1="67.5" x2="64" y2="82.2" stroke="#1A365D" stroke-width="1.5" />
-    <path d="M50.5 68.5 Q56 67.5 61 70.5 M50.5 72.5 Q56 71.5 61 74.5 M50.5 76.2 Q56 75.2 61 78" fill="none" stroke="#1A365D" stroke-width="0.9" stroke-linecap="round" />
-    <path d="M77.5 68.5 Q72 67.5 67 70.5 M77.5 72.5 Q72 71.5 67 74.5 M77.5 76.2 Q72 75.2 67 78" fill="none" stroke="#1A365D" stroke-width="0.9" stroke-linecap="round" />
+    <path d="M56.5 62.5 Q64 60.5 71.5 62.5 Q69.5 68.2 64 68.8 Q58.5 68.2 56.5 62.5 Z" fill="${color}" />
+    <path d="M47 64 C52.5 62, 58.5 63.5, 64 67.5 C69.5 63.5, 75.5 62, 81 64 L81 79.5 C75.5 77.5, 69.5 79, 64 82.2 C58.5 79, 52.5 77.5, 47 79.5 Z" fill="none" stroke="${color}" stroke-width="1.9" stroke-linejoin="round" />
+    <line x1="64" y1="67.5" x2="64" y2="82.2" stroke="${color}" stroke-width="1.5" />
+    <path d="M50.5 68.5 Q56 67.5 61 70.5 M50.5 72.5 Q56 71.5 61 74.5 M50.5 76.2 Q56 75.2 61 78" fill="none" stroke="${color}" stroke-width="0.9" stroke-linecap="round" />
+    <path d="M77.5 68.5 Q72 67.5 67 70.5 M77.5 72.5 Q72 71.5 67 74.5 M77.5 76.2 Q72 75.2 67 78" fill="none" stroke="${color}" stroke-width="0.9" stroke-linecap="round" />
 
     <!-- Inner Bottom Est. -->
-    <text x="64" y="93.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="6.1" font-weight="800" fill="#1A365D" letter-spacing="0.6">ESTD. 2025</text>
+    <text x="64" y="93.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="6.1" font-weight="800" fill="${color}" letter-spacing="0.6">${estdText}</text>
   `;
 }
 
 /**
- * Clean cursive handwritten signature SVG for "Mahesh Tuppad" in Navy Ink (#1A365D).
+ * Clean cursive handwritten signature SVG in brand primary color.
  */
-function buildSignatureSvgInner() {
+function buildSignatureSvgInner(signatoryName = 'Mahesh Tuppad', color = '#1A365D') {
+  const safeName = escapeXml(signatoryName);
   return `
     <g transform="rotate(-3.5 96 20)">
       <text
@@ -70,10 +79,10 @@ function buildSignatureSvgInner() {
         font-size="22"
         font-style="italic"
         font-weight="600"
-        fill="#1A365D"
+        fill="${color}"
         letter-spacing="-0.3"
-      >Mahesh Tuppad</text>
-      <path d="M8 34 C58 29, 128 28, 184 31" fill="none" stroke="#1A365D" stroke-width="1.35" stroke-linecap="round" opacity="0.85" />
+      >${safeName}</text>
+      <path d="M8 34 C58 29, 128 28, 184 31" fill="none" stroke="${color}" stroke-width="1.35" stroke-linecap="round" opacity="0.85" />
     </g>
   `;
 }
@@ -86,8 +95,28 @@ export default function OfficialDigitalSignature({
   compact = false,
   size,
   className = '',
+  schoolOverride = null,
 }) {
   const reactUid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const { school: tenantSchool } = useTenant();
+  const activeSchool = schoolOverride || tenantSchool;
+
+  const primaryColor = activeSchool?.theme?.primaryColor || '#1A365D';
+  const signatoryName = activeSchool?.branding?.signatoryName || 'Mahesh Tuppad';
+  const signatoryTitle = activeSchool?.branding?.signatoryTitle || 'CHAIRMAN / AUTHORIZED SIGNATORY';
+  const societyName = activeSchool?.societyName || "KHANATTI EDUCATION SOCIETY'S";
+  const schoolName = activeSchool?.name || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL';
+  const schoolCode = activeSchool?.schoolCode?.replace(/_/g, ' ') || 'KES KHANATTI';
+  const regNo = activeSchool?.regNo || 'DRBG/SOR/1243';
+
+  const stampMeta = {
+    primaryColor,
+    societyName,
+    schoolName,
+    district: activeSchool?.district || 'KHANATTI',
+    estdYear: activeSchool?.estdYear || '2025',
+  };
+
   const resolvedSize = size || (compact ? 'compact' : 'default');
 
   if (resolvedSize === 'mini') {
@@ -98,21 +127,21 @@ export default function OfficialDigitalSignature({
           width={28}
           height={28}
           className="flex-shrink-0 opacity-95"
-          aria-label="Khanatti Education Society Official Seal"
-          dangerouslySetInnerHTML={{ __html: buildOfficialStampSvgInner(reactUid) }}
+          aria-label={`${schoolName} Official Seal`}
+          dangerouslySetInnerHTML={{ __html: buildOfficialStampSvgInner(reactUid, stampMeta) }}
         />
         <div className="text-center leading-none -ml-1">
           <svg
             viewBox="0 0 194 40"
             className="w-[70px] h-[15px] block mx-auto overflow-visible"
-            aria-label="Digital signature of Mahesh Tuppad"
-            dangerouslySetInnerHTML={{ __html: buildSignatureSvgInner() }}
+            aria-label={`Digital signature of ${signatoryName}`}
+            dangerouslySetInnerHTML={{ __html: buildSignatureSvgInner(signatoryName, primaryColor) }}
           />
-          <div className="text-[6.2px] font-bold text-[#1A365D] tracking-tight leading-none mt-0.5">
-            Mahesh Tuppad
+          <div className="text-[6.2px] font-bold tracking-tight leading-none mt-0.5" style={{ color: primaryColor }}>
+            {signatoryName}
           </div>
           <div className="text-[4.8px] font-semibold uppercase tracking-wide text-slate-600 leading-none mt-[1px]">
-            CHAIRMAN • KES KHANATTI
+            {schoolCode}
           </div>
         </div>
       </div>
@@ -134,8 +163,8 @@ export default function OfficialDigitalSignature({
         width={stampSize}
         height={stampSize}
         className="flex-shrink-0 opacity-95"
-        aria-label="Khanatti Education Society Official Seal"
-        dangerouslySetInnerHTML={{ __html: buildOfficialStampSvgInner(reactUid) }}
+        aria-label={`${schoolName} Official Seal`}
+        dangerouslySetInnerHTML={{ __html: buildOfficialStampSvgInner(reactUid, stampMeta) }}
       />
 
       {/* 2. Handwritten Signature & Signatory Designation */}
@@ -143,24 +172,24 @@ export default function OfficialDigitalSignature({
         <svg
           viewBox="0 0 194 40"
           className={`${isCompact ? 'w-32 h-7' : 'w-36 sm:w-40 h-8'} block mx-auto overflow-visible`}
-          aria-label="Digital signature of Mahesh Tuppad"
-          dangerouslySetInnerHTML={{ __html: buildSignatureSvgInner() }}
+          aria-label={`Digital signature of ${signatoryName}`}
+          dangerouslySetInnerHTML={{ __html: buildSignatureSvgInner(signatoryName, primaryColor) }}
         />
-        <div className="text-[10.5px] font-bold text-[#1A365D] tracking-tight leading-tight">
-          Mahesh Tuppad
+        <div className="text-[10.5px] font-bold tracking-tight leading-tight" style={{ color: primaryColor }}>
+          {signatoryName}
         </div>
         <div className="text-[7.5px] font-semibold uppercase tracking-wider text-slate-600 leading-tight">
-          CHAIRMAN / AUTHORIZED SIGNATORY
+          {signatoryTitle}
         </div>
         <div className="text-[7px] font-semibold uppercase tracking-wide text-slate-500 leading-tight">
-          KHANATTI EDUCATION SOCIETY • KES KHANATTI
+          {societyName || schoolName} • {schoolCode}
         </div>
       </div>
 
       {/* 3. Compact Verified Trust Badge (visible on standard/non-compact layouts) */}
       {!isCompact && (
         <div className="hidden sm:flex flex-col items-start pl-2 border-l border-slate-200/80 text-left leading-tight">
-          <span className="text-[7px] font-extrabold uppercase tracking-wider text-[#1A365D] mb-0.5">
+          <span className="text-[7px] font-extrabold uppercase tracking-wider mb-0.5" style={{ color: primaryColor }}>
             DIGITALLY SIGNED &amp; VERIFIED
           </span>
           <div className="flex items-center gap-1.5">
@@ -176,7 +205,7 @@ export default function OfficialDigitalSignature({
               />
             </svg>
             <div className="text-[7px] text-slate-600 leading-tight">
-              <div className="font-mono font-semibold text-slate-700">Reg: DRBG/SOR/1243</div>
+              <div className="font-mono font-semibold text-slate-700">Reg: {regNo || 'VERIFIED'}</div>
               <div className="font-semibold text-emerald-700">Authenticity Verified</div>
             </div>
           </div>

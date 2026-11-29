@@ -76,7 +76,8 @@ const INITIAL_FORM = {
 
 export default function HolidayCalendarDesk() {
   const { token, user } = useAuth();
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdmin =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(true);

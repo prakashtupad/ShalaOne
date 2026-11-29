@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Homework = require('../models/Homework');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const { protect, restrictTo } = require('../middleware/auth');
 
@@ -17,10 +18,11 @@ router.use(protect, restrictTo('teacher', 'admin'));
 router.get('/homework', async (req, res) => {
   try {
     const { grade } = req.query;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      const query = {};
+      const query = { schoolId };
       if (grade && grade !== 'all' && grade !== 'All Classes') {
         query.grade = grade;
       }
@@ -38,7 +40,9 @@ router.get('/homework', async (req, res) => {
     }
 
     // Resilient fallback using memoryStore.homework
-    let items = [...memoryStore.homework];
+    let items = [...memoryStore.homework].filter(
+      (h) => String(h.schoolId || KES_SCHOOL_ID) === String(schoolId)
+    );
     if (grade && grade !== 'all' && grade !== 'All Classes') {
       items = items.filter((h) => h.grade === grade);
     }
@@ -72,10 +76,12 @@ router.post('/homework', async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
       const created = await Homework.create({
+        schoolId,
         grade,
         section: String(section || 'A').trim().toUpperCase(),
         subject: String(subject).trim(),

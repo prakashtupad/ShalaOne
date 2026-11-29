@@ -15,6 +15,12 @@ const GRADE_OPTIONS = [
 
 const userSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      default: null,
+      index: true,
+    },
     fullName: {
       type: String,
       required: [true, 'Full name is required'],
@@ -24,7 +30,6 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: [true, 'Official email is required'],
-      unique: true,
       lowercase: true,
       trim: true,
     },
@@ -36,7 +41,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'teacher'],
+      enum: ['super_admin', 'school_admin', 'admin', 'staff', 'teacher', 'parent'],
       default: 'teacher',
       index: true,
     },
@@ -71,6 +76,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ schoolId: 1, email: 1 }, { unique: true });
+userSchema.index({ schoolId: 1, phone: 1 });
 
 userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();

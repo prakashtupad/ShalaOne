@@ -4,7 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function NoticePublisher() {
   const { user, token } = useAuth();
-  const canPublish = user?.role === 'admin' || user?.role === 'super_admin';
+  const canPublish =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);

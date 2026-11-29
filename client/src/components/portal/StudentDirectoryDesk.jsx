@@ -70,7 +70,8 @@ const sortStudentsByAdmNoAsc = (list = []) =>
 export default function StudentDirectoryDesk() {
   const { user, token } = useAuth();
   const { t, language } = useLanguage();
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdmin =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [allStudents, setAllStudents] = useState([]);
   const [loading, setLoading] = useState(true);

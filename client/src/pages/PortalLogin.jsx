@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import LanguageToggle from '../components/LanguageToggle';
 import MobileBottomTabBar from '../components/MobileBottomTabBar';
@@ -62,8 +63,11 @@ const PARENT_HIGHLIGHTS = [
 export default function PortalLogin() {
   const { login, parentLogin, isAuthenticated, user } = useAuth();
   const { t } = useLanguage();
+  const { slug, school } = useTenant();
   const navigate = useNavigate();
   const location = useLocation();
+  const isTenantRoute = location.pathname.startsWith('/s/');
+  const portalBase = isTenantRoute ? `/s/${slug}/portal` : '/portal';
 
   // Login Mode: 'staff' | 'parent' (supports ?mode=parent or ?mode=staff deep links)
   const [loginMode, setLoginMode] = useState(() => {
@@ -80,10 +84,24 @@ export default function PortalLogin() {
     }
   }, [location.search]);
 
-  // Staff / Admin State (always starts clean — zero autofill)
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // Staff / Admin State (pre-populated with demo credentials for active tenant)
+  const [email, setEmail] = useState(() =>
+    slug === 'svgs-munyal' ? 'admin@svgsmunyal.edu' : 'admin@kes.com'
+  );
+  const [password, setPassword] = useState(() =>
+    slug === 'svgs-munyal' ? 'admin123' : 'admin'
+  );
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (slug === 'svgs-munyal') {
+      setEmail('admin@svgsmunyal.edu');
+      setPassword('admin123');
+    } else if (slug === 'kes-khanatti') {
+      setEmail('admin@kes.com');
+      setPassword('admin');
+    }
+  }, [slug]);
 
   // Student / Parent State
   const [mobileNumber, setMobileNumber] = useState('');
@@ -93,9 +111,10 @@ export default function PortalLogin() {
   const [submitting, setSubmitting] = useState(false);
 
   const getDefaultRouteForRole = (role) => {
-    if (role === 'parent') return '/portal/student';
-    if (role === 'teacher') return '/portal/teacher';
-    return '/portal/overview';
+    if (role === 'super_admin' && !isTenantRoute) return '/super-admin';
+    if (role === 'parent') return `${portalBase}/student`;
+    if (role === 'teacher') return `${portalBase}/teacher`;
+    return `${portalBase}/overview`;
   };
 
   useEffect(() => {
@@ -115,7 +134,7 @@ export default function PortalLogin() {
 
     setSubmitting(true);
     try {
-      const loggedInUser = await login(email.trim(), password);
+      const loggedInUser = await login(email.trim(), password, isTenantRoute ? slug : undefined);
       navigate(getDefaultRouteForRole(loggedInUser.role), { replace: true });
     } catch (err) {
       setError(err.message || 'Authentication failed. Please check your credentials.');
@@ -142,8 +161,8 @@ export default function PortalLogin() {
 
     setSubmitting(true);
     try {
-      await parentLogin(cleanPhone, accessCode.trim());
-      navigate('/portal/student', { replace: true });
+      await parentLogin(cleanPhone, accessCode.trim(), isTenantRoute ? slug : undefined);
+      navigate(`${portalBase}/student`, { replace: true });
     } catch (err) {
       setError(
         err.message ||

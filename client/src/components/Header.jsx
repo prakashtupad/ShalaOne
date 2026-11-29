@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 import LanguageToggle from './LanguageToggle';
 
 const NAV_ITEMS = [
@@ -16,9 +17,13 @@ const NAV_ITEMS = [
 ];
 
 export default function Header() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { slug, school } = useTenant();
   const location = useLocation();
-  const isPortalRoute = location.pathname.startsWith('/portal');
+  const isPortalRoute = location.pathname.includes('/portal');
+  const portalLoginTo = location.pathname.startsWith('/s/')
+    ? `/s/${slug}/portal/login`
+    : '/portal/login';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleToggleMenu = () => {
@@ -45,18 +50,20 @@ export default function Header() {
           onClick={handleCloseMenu}
         >
           <img
-            src={SCHOOL_INFO.logoUrl}
-            alt="Shri Siddharoodha English Medium School Khanatti Logo"
+            src={school?.branding?.logoUrl || SCHOOL_INFO.logoUrl}
+            alt={`${school?.name || 'School'} Logo`}
             className="w-9 h-9 md:w-12 md:h-12 xl:w-13 xl:h-13 rounded-full object-contain border-2 border-brand-gold shadow-sm flex-shrink-0 bg-white p-0.5"
           />
           <div className="min-w-0">
             <div className="hidden md:flex items-center gap-1.5 whitespace-nowrap">
               <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
-                {t('common.societyName')}
+                {school?.societyName || t('common.societyName')}
               </span>
-              <span className="hidden sm:inline-block text-[9px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 whitespace-nowrap">
-                {SCHOOL_INFO.registrationNo}
-              </span>
+              {(school?.regNo || SCHOOL_INFO.registrationNo) && (
+                <span className="hidden sm:inline-block text-[9px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 whitespace-nowrap">
+                  {school?.regNo || SCHOOL_INFO.registrationNo}
+                </span>
+              )}
             </div>
             <h1
               className={`text-[11px] sm:text-sm md:text-base xl:text-[17px] font-bold leading-tight sm:leading-snug font-serif transition whitespace-normal sm:whitespace-nowrap ${
@@ -65,14 +72,14 @@ export default function Header() {
                   : 'text-brand-navy group-hover:text-brand-navyLight'
               }`}
             >
-              {t('common.schoolName')}
+              {language === 'kn' && school?.nameKn ? school.nameKn : school?.name || t('common.schoolName')}
             </h1>
             <span
               className={`text-[10px] md:text-xs font-semibold flex items-center gap-1 whitespace-nowrap ${
                 !isPortalRoute ? 'text-amber-300 md:text-brand-gold' : 'text-brand-gold'
               }`}
             >
-              {t('common.locationShort')}
+              {school?.district || t('common.locationShort')}
             </span>
           </div>
         </a>
@@ -104,7 +111,7 @@ export default function Header() {
             <LanguageToggle compact className="xl:w-full" />
 
             <Link
-              to="/portal/login"
+              to={portalLoginTo}
               title={t('nav.portalLogin')}
               className="whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-2.5 py-1 xl:py-0.5 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:text-brand-navy hover:border-brand-gold/50 hover:bg-slate-50 transition"
             >
@@ -215,7 +222,7 @@ export default function Header() {
           </nav>
           <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
             <Link
-              to="/portal/login"
+              to={portalLoginTo}
               onClick={handleCloseMenu}
               className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-brand-navy font-semibold py-2.5 px-4 rounded-lg border border-slate-200 flex items-center justify-center gap-2 text-xs sm:text-sm"
             >
@@ -245,8 +252,8 @@ export default function Header() {
             </a>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 px-1 text-xs text-slate-600">
-            <a href={SCHOOL_INFO.phoneHref} className="font-semibold text-brand-navy">
-              📞 {SCHOOL_INFO.phoneDisplay}
+            <a href={`tel:${(school?.phone || SCHOOL_INFO.phoneDisplay).replace(/\s+/g, '')}`} className="font-semibold text-brand-navy">
+              📞 {school?.phone || SCHOOL_INFO.phoneDisplay}
             </a>
             <div className="flex items-center gap-3">
               <a

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTenant } from '../context/TenantContext';
 import {
   UserPlus,
   GraduationCap,
@@ -73,15 +74,17 @@ const QUICK_ACTIONS = [
 export default function MobileQuickActionsGrid() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { slug } = useTenant();
+  const basePrefix = location.pathname.startsWith('/s/') ? `/s/${slug}` : '';
 
   // Strict scope guard: never render on /portal/* routes
-  if (location.pathname.startsWith('/portal')) {
+  if (location.pathname.includes('/portal')) {
     return null;
   }
 
   const handleAction = (action) => {
     if (action.to) {
-      navigate(action.to);
+      navigate(`${basePrefix}${action.to}`);
       return;
     }
     if (action.href) {

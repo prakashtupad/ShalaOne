@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 
 const siteContentSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     section: {
       type: String,
       enum: ['hero_carousel', 'about_us', 'campus_life', 'leadership'],
@@ -123,6 +129,6 @@ const siteContentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-siteContentSchema.index({ section: 1, isActive: 1, displayOrder: 1 });
+siteContentSchema.index({ schoolId: 1, section: 1, isActive: 1, displayOrder: 1 });
 
 module.exports = mongoose.model('SiteContent', siteContentSchema);

@@ -13,6 +13,7 @@ import {
   Users,
   GraduationCap,
   Bus,
+  Calendar,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -25,6 +26,7 @@ import SiblingSwitcherHeader, {
 import StudentOverviewTab from './StudentOverviewTab';
 import StudentFeesTab from './StudentFeesTab';
 import StudentCurriculumTab from './StudentCurriculumTab';
+import StudentTimetableTab from './StudentTimetableTab';
 import StudentReportCardTab from './StudentReportCardTab';
 import StudentAttendanceTab from './StudentAttendanceTab';
 import TransportDetailsSection from './TransportDetailsSection';
@@ -64,6 +66,12 @@ const PORTAL_TABS = [
     labelKey: 'studentPortal.tabs.homework',
     shortKey: 'studentPortal.tabs.homeworkShort',
     icon: BookOpen,
+  },
+  {
+    id: 'timetable',
+    labelKey: 'studentPortal.tabs.timetable',
+    shortKey: 'studentPortal.tabs.timetableShort',
+    icon: Calendar,
   },
   {
     id: 'report-card',
@@ -543,6 +551,9 @@ export default function StudentParentPortal() {
                   student={currentStudent}
                   homeworkList={homeworkList}
                 />
+              )}
+              {activeTab === 'timetable' && (
+                <StudentTimetableTab student={currentStudent} />
               )}
               {activeTab === 'report-card' && (
                 <StudentReportCardTab student={currentStudent} />

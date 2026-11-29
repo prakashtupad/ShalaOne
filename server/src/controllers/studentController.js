@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Student = require('../models/Student');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 
 /**
@@ -346,8 +347,9 @@ exports.getStudents = async (req, res) => {
     const { grade, section, academicYear, search } = req.query;
     const dbStatus = getDbStatus();
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     if (dbStatus.isConnected) {
-      const filter = { status: { $in: ['Active', 'Enrolled'] } };
+      const filter = { schoolId, status: { $in: ['Active', 'Enrolled'] } };
 
       if (grade && grade !== 'All' && grade !== 'All Classes' && grade !== 'all') {
         filter.grade = grade;
@@ -389,7 +391,9 @@ exports.getStudents = async (req, res) => {
 
     // MemoryStore fallback
     let results = (memoryStore.students || []).filter(
-      (st) => st.status === 'Active' || st.status === 'Enrolled' || !st.status
+      (st) =>
+        String(st.schoolId || KES_SCHOOL_ID) === String(schoolId) &&
+        (st.status === 'Active' || st.status === 'Enrolled' || !st.status)
     );
 
     if (grade && grade !== 'All' && grade !== 'All Classes' && grade !== 'all') {
@@ -532,16 +536,20 @@ exports.createStudent = async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
+    payload.schoolId = schoolId;
+
     if (dbStatus.isConnected) {
       const existing = await Student.findOne({
+        schoolId,
         admissionNumber: payload.admissionNumber,
       }).lean();
 
       if (existing) {
         return res.status(400).json({
           success: false,
-          error: `Admission Number "${payload.admissionNumber}" already exists.`,
-          message: `Admission Number "${payload.admissionNumber}" already exists.`,
+          error: `Admission Number "${payload.admissionNumber}" already exists in this school.`,
+          message: `Admission Number "${payload.admissionNumber}" already exists in this school.`,
         });
       }
 
@@ -556,7 +564,9 @@ exports.createStudent = async (req, res) => {
 
     // MemoryStore fallback
     const duplicate = (memoryStore.students || []).find(
-      (st) => st.admissionNumber === payload.admissionNumber
+      (st) =>
+        String(st.schoolId || KES_SCHOOL_ID) === String(schoolId) &&
+        st.admissionNumber === payload.admissionNumber
     );
     if (duplicate) {
       return res.status(400).json({
@@ -785,8 +795,9 @@ exports.getStudentsForIdCards = async (req, res) => {
       status: 1,
     };
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     if (dbStatus.isConnected) {
-      const filter = { status: { $in: ['Active', 'Enrolled'] } };
+      const filter = { schoolId, status: { $in: ['Active', 'Enrolled'] } };
 
       if (ids && String(ids).trim()) {
         const idList = String(ids)

@@ -2,7 +2,13 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { TenantProvider } from './context/TenantContext';
 import ProtectedRoute from './components/ProtectedRoute';
+
+// ShalaOne Platform Pages
+import ShalaOneLanding from './pages/platform/ShalaOneLanding';
+import SuperAdminLogin from './pages/platform/SuperAdminLogin';
+import SuperAdminDesk from './pages/platform/SuperAdminDesk';
 
 // Public Landing Page Components
 import AnnouncementBar from './components/AnnouncementBar';
@@ -35,9 +41,10 @@ import OverviewDashboard from './components/portal/OverviewDashboard';
 import StaffTimesheetDesk from './components/portal/StaffTimesheetDesk';
 import AdminStaffAttendanceRegister from './components/portal/AdminStaffAttendanceRegister';
 import StudentDirectoryDesk from './components/portal/StudentDirectoryDesk';
-import WebsiteContentDesk from './components/portal/WebsiteContentDesk';
+import SchoolCmsEditor from './components/portal/SchoolCmsEditor';
 import DailyAttendanceDesk from './components/portal/DailyAttendanceDesk';
 import HolidayCalendarDesk from './components/portal/HolidayCalendarDesk';
+import TimetableManager from './pages/erp/TimetableManager';
 import StudentParentPortal from './components/portal/StudentParentPortal';
 
 function PublicHomePage({ defaultHash = '' }) {
@@ -126,52 +133,153 @@ function PublicHomePage({ defaultHash = '' }) {
 
       {/* 3. Main Content Container */}
       <main className="flex-grow" id="home">
-        {/* Hero Photo Carousel Section */}
         <HeroCarousel />
-
-        {/* Mobile-Only Quick-Action 4x2 App Grid (Public Home Only) */}
         <MobileQuickActionsGrid />
-
-        {/* Welcome & About Us Section */}
         <AboutSection />
-
-        {/* Our Leadership Messages Section (Founder, Co-Founder, Chairman) */}
         <OurLeadership />
-
-        {/* Student & Campus Life Section */}
         <CampusLifeSection />
-
-        {/* Admissions Gradient Callout Banner */}
         <AdmissionsCallout />
-
-        {/* Official Notices & News Updates Section */}
         <NewsSection />
-
-        {/* Academic Calendar & Upcoming Holidays Section */}
         <UpcomingHolidaysSection />
-
-        {/* Validated Admissions Enquiry Form */}
         <EnquiryForm />
-
-        {/* Contact Office & Location Map Section */}
         <ContactSection />
       </main>
 
       {/* 4. Navy Footer */}
       <Footer />
 
-      {/* Floating Back to Top Button */}
       <BackToTopButton />
-
-      {/* Floating WhatsApp Admission Enquiry Pill (Public Only) */}
       <FloatingWhatsAppButton />
-
-      {/* Dismissible Mobile PWA Install Banner (Public Only) */}
       <InstallPwaBanner />
-
-      {/* Fixed 5-Tab Mobile Bottom Navigation Bar (Public Only) */}
       <MobileBottomTabBar />
     </div>
+  );
+}
+
+function TenantWorkspaceRoutes() {
+  return (
+    <TenantProvider>
+      <Routes>
+        <Route index element={<PublicHomePage />} />
+        <Route path="enquiry" element={<PublicHomePage defaultHash="#enquiry" />} />
+        <Route path="portal/login" element={<PortalLogin />} />
+        <Route
+          path="portal/student"
+          element={
+            <ProtectedRoute allowedRoles={['parent', 'admin', 'school_admin', 'teacher']}>
+              <StudentParentPortal />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="portal"
+          element={
+            <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher']}>
+              <PortalLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<PortalDashboard />} />
+          <Route
+            path="overview"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin']}>
+                <OverviewDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="admin"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin']}>
+                <AdminEnquiryDesk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="students"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher']}>
+                <StudentDirectoryDesk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="attendance-register"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin']}>
+                <AdminStaffAttendanceRegister />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="timesheet"
+            element={
+              <ProtectedRoute allowedRoles={['teacher', 'admin', 'school_admin']}>
+                <StaffTimesheetDesk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="notices"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher']}>
+                <NoticePublisher />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="cms"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin']}>
+                <SchoolCmsEditor />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="staff"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin']}>
+                <StaffManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="daily-attendance"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher', 'super_admin']}>
+                <DailyAttendanceDesk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="holidays"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher', 'super_admin']}>
+                <HolidayCalendarDesk />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="timetable"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher', 'super_admin']}>
+                <TimetableManager />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="teacher"
+            element={
+              <ProtectedRoute allowedRoles={['teacher', 'admin', 'school_admin']}>
+                <TeacherClassDesk />
+              </ProtectedRoute>
+            }
+          />
+        </Route>
+        <Route path="*" element={<Navigate to="" replace />} />
+      </Routes>
+    </TenantProvider>
   );
 }
 
@@ -180,152 +288,77 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
-        <Routes>
-          {/* Public School Website */}
-          <Route path="/" element={<PublicHomePage />} />
-          <Route path="/enquiry" element={<PublicHomePage defaultHash="#enquiry" />} />
-
-          {/* Portal Authentication */}
-          <Route path="/portal/login" element={<PortalLogin />} />
-
-          {/* Unified Student & Parent Multi-Sibling Portal */}
-          <Route
-            path="/portal/student"
-            element={
-              <ProtectedRoute allowedRoles={['parent', 'admin', 'teacher']}>
-                <StudentParentPortal />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Protected Role-Based Portal Shell */}
-          <Route
-            path="/portal"
-            element={
-              <ProtectedRoute allowedRoles={['admin', 'teacher']}>
-                <PortalLayout />
-              </ProtectedRoute>
-            }
-          >
-            {/* Default redirect based on logged-in user's role */}
-            <Route index element={<PortalDashboard />} />
-
-            {/* Admin Overview */}
+          <Routes>
+            {/* ShalaOne Global Directory & Super Admin Console */}
+            <Route path="/" element={<ShalaOneLanding />} />
+            <Route path="/super-admin/login" element={<SuperAdminLogin />} />
             <Route
-              path="overview"
+              path="/super-admin"
               element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <OverviewDashboard />
+                <ProtectedRoute allowedRoles={['super_admin']}>
+                  <SuperAdminDesk />
                 </ProtectedRoute>
               }
             />
 
-            {/* Admissions Enquiry Desk (Admin) */}
+            {/* Multi-Tenant School Portals (/s/:schoolSlug/*) */}
+            <Route path="/s/:schoolSlug/*" element={<TenantWorkspaceRoutes />} />
+
+            {/* Legacy KES Routes (preserved for backward compatibility) */}
             <Route
-              path="admin"
+              path="/enquiry"
               element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminEnquiryDesk />
-                </ProtectedRoute>
+                <TenantProvider overrideSlug="kes-khanatti">
+                  <PublicHomePage defaultHash="#enquiry" />
+                </TenantProvider>
+              }
+            />
+            <Route
+              path="/portal/*"
+              element={
+                <TenantProvider overrideSlug="kes-khanatti">
+                  <Routes>
+                    <Route path="login" element={<PortalLogin />} />
+                    <Route
+                      path="student"
+                      element={
+                        <ProtectedRoute allowedRoles={['parent', 'admin', 'school_admin', 'teacher']}>
+                          <StudentParentPortal />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="*"
+                      element={
+                        <ProtectedRoute allowedRoles={['admin', 'school_admin', 'teacher']}>
+                          <PortalLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<PortalDashboard />} />
+                      <Route path="overview" element={<OverviewDashboard />} />
+                      <Route path="admin" element={<AdminEnquiryDesk />} />
+                      <Route path="students" element={<StudentDirectoryDesk />} />
+                      <Route path="attendance-register" element={<AdminStaffAttendanceRegister />} />
+                      <Route path="timesheet" element={<StaffTimesheetDesk />} />
+                      <Route path="notices" element={<NoticePublisher />} />
+                      <Route path="cms" element={<SchoolCmsEditor />} />
+                      <Route path="staff" element={<StaffManagement />} />
+                      <Route path="daily-attendance" element={<DailyAttendanceDesk />} />
+                      <Route path="holidays" element={<HolidayCalendarDesk />} />
+                      <Route path="timetable" element={<TimetableManager />} />
+                      <Route path="teacher" element={<TeacherClassDesk />} />
+                    </Route>
+                  </Routes>
+                </TenantProvider>
               }
             />
 
-            {/* Enrolled Student Directory & Parent WhatsApp Connect (Admin & Teacher) */}
-            <Route
-              path="students"
-              element={
-                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
-                  <StudentDirectoryDesk />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Admin Staff Attendance Register (Admin, includes personal clock sub-tab) */}
-            <Route
-              path="attendance-register"
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminStaffAttendanceRegister />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Teacher & Staff Personal Timesheet & Punch Clock */}
-            <Route
-              path="timesheet"
-              element={
-                <ProtectedRoute allowedRoles={['teacher', 'admin']}>
-                  <StaffTimesheetDesk />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Official Notice Board Publisher (Admin & Teacher) */}
-            <Route
-              path="notices"
-              element={
-                <ProtectedRoute allowedRoles={['admin', 'teacher']}>
-                  <NoticePublisher />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Dynamic Website Content CMS (Admin) */}
-            <Route
-              path="cms"
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <WebsiteContentDesk />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Staff & Account Management (Admin) */}
-            <Route
-              path="staff"
-              element={
-                <ProtectedRoute allowedRoles={['admin']}>
-                  <StaffManagement />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Daily Student Attendance & Instant Absentee Alert Desk (Teacher & Admin) */}
-            <Route
-              path="daily-attendance"
-              element={
-                <ProtectedRoute allowedRoles={['admin', 'teacher', 'super_admin']}>
-                  <DailyAttendanceDesk />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* 2026 & 2027 School Holiday Calendar & Term Break Manager */}
-            <Route
-              path="holidays"
-              element={
-                <ProtectedRoute allowedRoles={['admin', 'teacher', 'super_admin']}>
-                  <HolidayCalendarDesk />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Teacher Classroom & Homework Desk (Teacher & Admin) */}
-            <Route
-              path="teacher"
-              element={
-                <ProtectedRoute allowedRoles={['teacher', 'admin']}>
-                  <TeacherClassDesk />
-                </ProtectedRoute>
-              }
-            />
-          </Route>
-
-          {/* Fallback redirect */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            {/* Fallback redirect */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
     </LanguageProvider>
   );
 }

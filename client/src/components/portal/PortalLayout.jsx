@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   ClipboardList,
   ClipboardCheck,
@@ -16,9 +16,12 @@ import {
   Shield,
   Layers,
   CalendarDays,
+  Calendar,
+  Home,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTenant } from '../../context/TenantContext';
 import { SCHOOL_INFO } from '../../constants/schoolData';
 import BirthdayGreetingDesk from './BirthdayGreetingDesk';
 import LanguageToggle from '../LanguageToggle';
@@ -95,6 +98,12 @@ const NAV_CONFIG = [
     roles: ['admin', 'teacher'],
   },
   {
+    key: 'portal.timetable',
+    to: '/portal/timetable',
+    icon: Calendar,
+    roles: ['admin', 'teacher'],
+  },
+  {
     key: 'portal.websiteCms',
     to: '/portal/cms',
     icon: Layers,
@@ -104,33 +113,49 @@ const NAV_CONFIG = [
 
 const ROLE_LABELS = {
   admin: 'Admin',
+  school_admin: 'School Admin',
+  super_admin: 'Super Admin',
   teacher: 'Teacher',
 };
 
 export default function PortalLayout() {
   const { user, logout } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { slug, school } = useTenant();
+  const { schoolSlug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [teacherDrawerOpen, setTeacherDrawerOpen] = useState(false);
 
+  const portalPrefix = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
+  const publicHomePrefix = schoolSlug ? `/s/${schoolSlug}` : '/';
+
   const showNativeMobile = isNativeMobileRole(user);
   const isTeacherHome =
-    location.pathname === '/portal/teacher' && !location.search.includes('tab=homework');
+    (location.pathname === '/portal/teacher' || location.pathname === `${portalPrefix}/teacher`) &&
+    !location.search.includes('tab=homework');
 
-  const allowedNavItems = NAV_CONFIG.filter((item) =>
-    item.roles.includes(user?.role || 'teacher')
-  );
+  const userRole = user?.role || 'teacher';
+  const allowedNavItems = NAV_CONFIG.filter((item) => {
+    if (item.roles.includes(userRole)) return true;
+    if ((userRole === 'school_admin' || userRole === 'super_admin') && item.roles.includes('admin')) {
+      return true;
+    }
+    return false;
+  }).map((item) => ({
+    ...item,
+    to: item.to.replace(/^\/portal/, portalPrefix),
+  }));
 
   const handleLogout = () => {
     logout();
-    navigate('/portal/login', { replace: true });
+    navigate(`${portalPrefix}/login`, { replace: true });
   };
 
   const handleGoPublicSite = () => {
     logout();
-    navigate('/', { replace: true });
+    navigate(publicHomePrefix, { replace: true });
   };
 
   return (
@@ -157,7 +182,7 @@ export default function PortalLayout() {
       <header
         className={`${
           showNativeMobile ? 'hidden md:block' : ''
-        } sticky top-0 z-40 w-full bg-[#1A365D] text-white border-b border-brand-gold/40 shadow-md overflow-hidden shrink-0`}
+        } sticky top-0 z-40 w-full bg-brand-navy text-white border-b border-brand-gold/40 shadow-md overflow-hidden shrink-0`}
       >
         <div className="max-w-7xl mx-auto w-full px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between flex-nowrap gap-1.5 sm:gap-4 overflow-hidden">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
@@ -170,9 +195,9 @@ export default function PortalLayout() {
               {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <Link to="/portal" className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+            <Link to={portalPrefix} className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
               <img
-                src={SCHOOL_INFO.logoUrl}
+                src={school?.branding?.logoUrl || SCHOOL_INFO.logoUrl}
                 alt="School Emblem"
                 className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-contain border border-brand-gold bg-white p-0.5 shrink-0"
               />
@@ -183,7 +208,7 @@ export default function PortalLayout() {
                   </span>
                 </div>
                 <h1 className="text-[10.5px] sm:text-sm md:text-base font-serif font-bold text-white leading-tight line-clamp-2 sm:line-clamp-none sm:truncate">
-                  {t('common.schoolName')}
+                  {language === 'kn' && school?.nameKn ? school.nameKn : school?.name || t('common.schoolName')}
                 </h1>
               </div>
             </Link>
@@ -283,9 +308,7 @@ export default function PortalLayout() {
 
         {/* Active Portal View */}
         <main
-          className={`flex-grow p-3 sm:p-5 lg:p-7 min-w-0 w-full overflow-x-auto ${
-            showNativeMobile ? 'pb-24 md:pb-7' : ''
-          }`}
+          className="flex-grow p-3 sm:p-5 lg:p-7 min-w-0 w-full overflow-x-auto pb-24 md:pb-7"
         >
           {/* Teacher Portal Breadcrumb (Clickable Home / Active Page) */}
           {showNativeMobile && (() => {
@@ -337,10 +360,64 @@ export default function PortalLayout() {
       <BackToTopButton />
 
       {/* Teacher Native Mobile Bottom Bar & Install Prompt (Teacher/Faculty only, < 768px) */}
-      {showNativeMobile && (
+      {showNativeMobile ? (
         <>
           <InstallPwaBanner />
           <TeacherMobileBottomBar />
+        </>
+      ) : (
+        <>
+          <InstallPwaBanner />
+          {/* Admin / School Admin Mobile PWA Bottom Navigation Bar (Consistent across all Admin pages) */}
+          <nav
+            aria-label="Admin Mobile Navigation"
+            className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+          >
+            <div className="grid grid-cols-5 h-16 text-[10px] font-semibold">
+              {[
+                { label: 'Home', to: `${portalPrefix}/overview`, icon: Home },
+                { label: 'Students', to: `${portalPrefix}/students`, icon: GraduationCap },
+                { label: 'Admissions', to: `${portalPrefix}/admin`, icon: ClipboardList },
+                { label: 'Notices', to: `${portalPrefix}/notices`, icon: Bell },
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const active = location.pathname === tab.to;
+                return (
+                  <NavLink
+                    key={tab.to}
+                    to={tab.to}
+                    className={`flex flex-col items-center justify-center gap-1 transition-colors ${
+                      active ? 'text-brand-navy font-bold' : 'text-slate-500 hover:text-brand-navy'
+                    }`}
+                  >
+                    <Icon className={`w-5 h-5 ${active ? 'text-brand-gold' : ''}`} />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        active ? 'bg-brand-gold' : 'bg-transparent'
+                      }`}
+                    />
+                  </NavLink>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((prev) => !prev)}
+                className={`flex flex-col items-center justify-center gap-1 transition-colors ${
+                  sidebarOpen ? 'text-brand-navy font-bold' : 'text-slate-500 hover:text-brand-navy'
+                }`}
+              >
+                <Menu className="w-5 h-5" />
+                <span>Menu</span>
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    sidebarOpen ? 'bg-brand-gold' : 'bg-transparent'
+                  }`}
+                />
+              </button>
+            </div>
+          </nav>
         </>
       )}
     </div>

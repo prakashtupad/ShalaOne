@@ -88,13 +88,13 @@ export function AuthProvider({ children }) {
     };
   }, [token, user?.role, parentSession, logout]);
 
-  const login = async (email, password) => {
+  const login = async (email, password, schoolSlug) => {
     const response = await fetch('/api/v1/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(schoolSlug ? { schoolSlug } : {}) }),
     });
 
     const rawText = await response.text();
@@ -130,8 +130,11 @@ export function AuthProvider({ children }) {
    * Student & Parent Multi-Sibling Portal Login
    * Calls POST /api/v1/student-portal/login and caches siblings + homeworkList client-side.
    */
-  const parentLogin = async (mobileNumber, accessCode) => {
-    const response = await fetch('/api/v1/student-portal/login', {
+  const parentLogin = async (mobileNumber, accessCode, schoolSlug) => {
+    const endpoint = schoolSlug
+      ? `/api/public/s/${encodeURIComponent(schoolSlug)}/student-portal/login`
+      : '/api/v1/student-portal/login';
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

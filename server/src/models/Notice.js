@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 
 const NoticeSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     title: {
       type: String,
       required: true,
@@ -55,6 +61,7 @@ const NoticeSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-NoticeSchema.index({ isActive: 1, publishDate: -1 });
+NoticeSchema.index({ schoolId: 1, isActive: 1, publishDate: -1 });
+NoticeSchema.index({ schoolId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Notice', NoticeSchema);

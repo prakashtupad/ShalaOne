@@ -24,7 +24,8 @@ export default function StudentProfileDrawer({
   onEdit,
 }) {
   const { token, user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [student, setStudent] = useState(initialStudent);
   const [loading, setLoading] = useState(false);

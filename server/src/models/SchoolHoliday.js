@@ -2,6 +2,12 @@ const mongoose = require('mongoose');
 
 const schoolHolidaySchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     title: {
       type: String,
       required: [true, 'Holiday title (English) is required'],
@@ -63,7 +69,7 @@ const schoolHolidaySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-schoolHolidaySchema.index({ startDate: 1, endDate: 1 });
-schoolHolidaySchema.index({ year: 1, startDate: 1 });
+schoolHolidaySchema.index({ schoolId: 1, startDate: 1, endDate: 1 });
+schoolHolidaySchema.index({ schoolId: 1, year: 1, startDate: 1 });
 
 module.exports = mongoose.model('SchoolHoliday', schoolHolidaySchema);

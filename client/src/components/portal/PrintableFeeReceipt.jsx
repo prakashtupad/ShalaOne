@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { SCHOOL_INFO } from '../../constants/schoolData';
+import { useTenant } from '../../context/TenantContext';
 import { printStudentAdmissionSummary } from '../../utils/printStudentSummary';
 import { generateReceiptImage } from '../../utils/receiptImageGenerator';
 import OfficialDigitalSignature, {
@@ -106,11 +107,19 @@ function formatPaymentMethodLabel(method) {
 }
 
 export default function PrintableFeeReceipt({ student, onClose }) {
+  const { school } = useTenant();
   const [sharingImage, setSharingImage] = useState(false);
   const [generatedReceiptImg, setGeneratedReceiptImg] = useState(null);
   const [shareFeedback, setShareFeedback] = useState('');
 
   if (!student) return null;
+
+  const schoolLogoUrl = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl || '/images/logo.jpg';
+  const societyName = (school?.societyName || "KHANATTI EDUCATION SOCIETY'S").toUpperCase();
+  const schoolName = (school?.name || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL').toUpperCase();
+  const schoolAddressLine = `${school?.address || 'Khanatti, Mudalgi Taluk, Belagavi Dist - 591312'}${school?.regNo ? ` | Reg: ${school.regNo}` : ''}`;
+  const schoolContactLine = `Phone: ${school?.phone || '+91 77957 70785'}${school?.email ? ` • Email: ${school.email}` : ''}`;
+  const schoolWatermark = (school?.schoolCode || 'KES KHANATTI').replace(/_/g, ' ').toUpperCase();
 
   const feeDetails = student.feeDetails || {};
   const receiptNo = feeDetails.receiptNumber || 'KES-REC-2026-0001';
@@ -271,7 +280,7 @@ export default function PrintableFeeReceipt({ student, onClose }) {
 
   const handlePrintA4Receipt = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const logoSrc = `${origin}${SCHOOL_INFO.logoUrl || '/images/logo.jpg'}`;
+    const logoSrc = schoolLogoUrl.startsWith('http') ? schoolLogoUrl : `${origin}${schoolLogoUrl}`;
 
     const printWin = window.open('', '_blank', 'width=900,height=820');
     if (!printWin) {
@@ -281,14 +290,14 @@ export default function PrintableFeeReceipt({ student, onClose }) {
 
     const buildCounterfoilHtml = (copyBadge) => `
       <div class="counterfoil">
-        <div class="watermark">KES KHANATTI</div>
+        <div class="watermark">${schoolWatermark}</div>
         <div class="cf-header">
           <img class="cf-logo" src="${logoSrc}" alt="School Logo" />
           <div class="cf-titles">
-            <div class="cf-society">KHANATTI EDUCATION SOCIETY'S</div>
-            <div class="cf-school">SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL</div>
-            <div class="cf-sub">Khanatti, Mudalgi Taluk, Belagavi Dist - 591312 | Reg: DRBG/SOR/1243/2025-2026</div>
-            <div class="cf-contact">Phone: +91 77957 70785 • Email: kes2026@gmail.com</div>
+            <div class="cf-society">${societyName}</div>
+            <div class="cf-school">${schoolName}</div>
+            <div class="cf-sub">${schoolAddressLine}</div>
+            <div class="cf-contact">${schoolContactLine}</div>
           </div>
           <div class="cf-badge-col">
             <span class="cf-copy-badge">${copyBadge}</span>
@@ -611,29 +620,29 @@ export default function PrintableFeeReceipt({ student, onClose }) {
     <div className="border-2 border-brand-navy p-4 sm:p-5 rounded-xl bg-white text-slate-900 relative overflow-hidden">
       {/* Subtle Watermark */}
       <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none text-4xl sm:text-6xl font-serif font-bold tracking-widest text-brand-navy select-none">
-        KES KHANATTI
+        {schoolWatermark}
       </div>
 
       {/* Institutional Header */}
       <div className="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-3 border-b-2 border-brand-navy pb-3.5 mb-3.5">
         <img
-          src={SCHOOL_INFO.logoUrl || '/images/logo.jpg'}
-          alt="School Logo"
+          src={schoolLogoUrl}
+          alt={`${schoolName} Logo`}
           className="w-14 h-14 rounded-full object-contain border-2 border-brand-gold p-0.5 bg-white flex-shrink-0"
         />
 
         <div className="text-center flex-1 px-2">
           <span className="block text-[10px] font-bold tracking-widest uppercase text-slate-500">
-            KHANATTI EDUCATION SOCIETY&apos;S
+            {societyName}
           </span>
           <h2 className="text-sm sm:text-lg font-serif font-bold text-brand-navy leading-tight">
-            SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL
+            {schoolName}
           </h2>
           <p className="text-[11px] text-slate-600">
-            Khanatti, Mudalgi Taluk, Belagavi Dist - 591312 | Reg: DRBG/SOR/1243/2025-2026
+            {schoolAddressLine}
           </p>
           <p className="text-[10px] text-slate-500">
-            Phone: +91 77957 70785 • Email: kes2026@gmail.com
+            {schoolContactLine}
           </p>
         </div>
 

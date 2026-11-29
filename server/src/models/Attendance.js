@@ -10,6 +10,12 @@ const WORK_TYPE_ENUM = [
 
 const attendanceSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     staff: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -74,7 +80,7 @@ const attendanceSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Compound unique index on staff + normalized midnight UTC date
-attendanceSchema.index({ staff: 1, date: 1 }, { unique: true });
+// Compound unique index on schoolId + staff + normalized midnight UTC date
+attendanceSchema.index({ schoolId: 1, staff: 1, date: 1 }, { unique: true });
 
 module.exports = mongoose.model('Attendance', attendanceSchema);

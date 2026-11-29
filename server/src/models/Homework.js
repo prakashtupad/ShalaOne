@@ -14,6 +14,12 @@ const GRADE_OPTIONS = [
 
 const homeworkSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     grade: {
       type: String,
       required: [true, 'Grade is required'],
@@ -60,5 +66,7 @@ const homeworkSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+homeworkSchema.index({ schoolId: 1, grade: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Homework', homeworkSchema);

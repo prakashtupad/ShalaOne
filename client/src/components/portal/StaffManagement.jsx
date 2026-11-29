@@ -41,7 +41,8 @@ const GRADE_OPTIONS = [
 
 export default function StaffManagement() {
   const { user, token } = useAuth();
-  const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdmin =
+    user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
 
   const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(true);

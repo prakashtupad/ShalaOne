@@ -34,11 +34,16 @@ const paymentLogSchema = new mongoose.Schema({
 
 const studentSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     // Institutional Identifiers
     admissionNumber: {
       type: String,
       required: [true, 'Admission number is required'],
-      unique: true,
       uppercase: true,
       trim: true,
       index: true,
@@ -347,8 +352,6 @@ const studentSchema = new mongoose.Schema(
       receiptNumber: {
         type: String,
         trim: true,
-        unique: true,
-        sparse: true,
         index: true,
       },
       paidAt: { type: Date },
@@ -518,7 +521,10 @@ studentSchema.pre('validate', function (next) {
   next();
 });
 
-// Compound index for fast grade roster and daily lookups
-studentSchema.index({ grade: 1, section: 1, status: 1 });
+// Compound indexes for multi-tenant isolation & fast lookups
+studentSchema.index({ schoolId: 1, admissionNumber: 1 }, { unique: true });
+studentSchema.index({ schoolId: 1, 'feeDetails.receiptNumber': 1 }, { unique: true, sparse: true });
+studentSchema.index({ schoolId: 1, primaryPhone: 1 });
+studentSchema.index({ schoolId: 1, grade: 1, section: 1, status: 1 });
 
 module.exports = mongoose.model('Student', studentSchema);

@@ -6,6 +6,7 @@ const User = require('../models/User');
 const Homework = require('../models/Homework');
 const Student = require('../models/Student');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const { protect, restrictTo } = require('../middleware/auth');
 
@@ -21,10 +22,11 @@ router.use(protect, restrictTo('admin'));
 router.get('/enquiries', async (req, res) => {
   try {
     const { status, classOfInterest, search } = req.query;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      const query = {};
+      const query = { schoolId };
       if (status && status !== 'all') {
         query.status = status;
       }
@@ -55,7 +57,9 @@ router.get('/enquiries', async (req, res) => {
     }
 
     // Resilient fallback using memoryStore.enquiries
-    let results = [...memoryStore.enquiries];
+    let results = [...memoryStore.enquiries].filter(
+      (e) => String(e.schoolId || KES_SCHOOL_ID) === String(schoolId)
+    );
 
     if (status && status !== 'all') {
       results = results.filter((e) => e.status === status);
@@ -428,6 +432,7 @@ router.delete('/notices/:id', async (req, res) => {
  */
 router.get('/overview', async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
       const [
@@ -439,16 +444,16 @@ router.get('/overview', async (req, res) => {
         homeworkCount,
         noticesCount,
       ] = await Promise.all([
-        Enquiry.countDocuments(),
-        Enquiry.countDocuments({ status: 'new' }),
-        Enquiry.countDocuments({ status: 'visit_scheduled' }),
+        Enquiry.countDocuments({ schoolId }),
+        Enquiry.countDocuments({ schoolId, status: 'new' }),
+        Enquiry.countDocuments({ schoolId, status: 'visit_scheduled' }),
         Student.find(
-          { status: { $in: ['Active', 'Enrolled'] } },
+          { schoolId, status: { $in: ['Active', 'Enrolled'] } },
           { feeDetails: 1 }
         ).lean(),
-        User.countDocuments(),
-        Homework.countDocuments(),
-        Notice.countDocuments({ isActive: true }),
+        User.countDocuments({ schoolId }),
+        Homework.countDocuments({ schoolId }),
+        Notice.countDocuments({ schoolId, isActive: true }),
       ]);
 
       const studentCount = activeStudents.length;
@@ -485,9 +490,24 @@ router.get('/overview', async (req, res) => {
       });
     }
 
-    const memActiveStudents = (memoryStore.students || []).filter(
-      (s) => s.status === 'Active' || s.status === 'Enrolled'
+    const memEnquiries = (memoryStore.enquiries || []).filter(
+      (e) => String(e.schoolId || KES_SCHOOL_ID) === String(schoolId)
     );
+    const memActiveStudents = (memoryStore.students || []).filter(
+      (s) =>
+        String(s.schoolId || KES_SCHOOL_ID) === String(schoolId) &&
+        (s.status === 'Active' || s.status === 'Enrolled')
+    );
+    const memUsers = (memoryStore.users || []).filter(
+      (u) => String(u.schoolId) === String(schoolId)
+    );
+    const memHomework = (memoryStore.homework || []).filter(
+      (h) => String(h.schoolId || KES_SCHOOL_ID) === String(schoolId)
+    );
+    const memNotices = (memoryStore.notices || []).filter(
+      (n) => String(n.schoolId || KES_SCHOOL_ID) === String(schoolId)
+    );
+
     let totalFeeCollected = 0;
     let paidStudentCount = 0;
     let pendingFeeCount = 0;
@@ -507,16 +527,16 @@ router.get('/overview', async (req, res) => {
     return res.status(200).json({
       success: true,
       data: {
-        totalEnquiries: memoryStore.enquiries.length,
-        newEnquiries: memoryStore.enquiries.filter((e) => e.status === 'new').length,
-        visitScheduled: memoryStore.enquiries.filter((e) => e.status === 'visit_scheduled').length,
+        totalEnquiries: memEnquiries.length,
+        newEnquiries: memEnquiries.filter((e) => e.status === 'new').length,
+        visitScheduled: memEnquiries.filter((e) => e.status === 'visit_scheduled').length,
         studentCount: memActiveStudents.length,
         totalFeeCollected,
         paidStudentCount,
         pendingFeeCount,
-        staffCount: memoryStore.users.length,
-        homeworkCount: memoryStore.homework.length,
-        noticesCount: memoryStore.notices.length,
+        staffCount: memUsers.length,
+        homeworkCount: memHomework.length,
+        noticesCount: memNotices.length,
       },
     });
   } catch (error) {

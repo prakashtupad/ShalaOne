@@ -1,10 +1,16 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 
 export default function Footer() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { slug, school } = useTenant();
+  const location = useLocation();
+  const portalLoginTo = location.pathname.startsWith('/s/')
+    ? `/s/${slug}/portal/login`
+    : '/portal/login';
   const currentYear = new Date().getFullYear();
 
   return (
@@ -15,28 +21,28 @@ export default function Footer() {
           <div className="md:col-span-5 space-y-3">
             <div className="flex items-center gap-2.5">
               <img
-                src={SCHOOL_INFO.logoUrl}
-                alt="Shri Siddharoodha English Medium School Khanatti Logo"
+                src={school?.branding?.logoUrl || SCHOOL_INFO.logoUrl}
+                alt={`${school?.name || 'School'} Logo`}
                 className="w-10 h-10 rounded-full object-contain border border-brand-gold shadow-sm flex-shrink-0 bg-white p-0.5"
               />
               <div>
                 <span className="block text-[10px] text-slate-400 uppercase font-semibold">
-                  {t('common.societyName')} ({SCHOOL_INFO.registrationNo})
+                  {school?.societyName || t('common.societyName')} {school?.regNo ? `(${school.regNo})` : `(${SCHOOL_INFO.registrationNo})`}
                 </span>
                 <h4 className="font-bold text-sm text-white font-serif">
-                  {t('common.schoolName')}
+                  {language === 'kn' && school?.nameKn ? school.nameKn : school?.name || t('common.schoolName')}
                 </h4>
               </div>
             </div>
             <p className="text-brand-goldSoft font-medium text-xs">
-              🌱 {SCHOOL_INFO.tagline}
+              🌱 {school?.tagline || SCHOOL_INFO.tagline}
             </p>
             <p className="text-slate-400 text-xs leading-relaxed max-w-sm">
               Dedicated to providing character-building, value-based English medium education (
-              {SCHOOL_INFO.prePrimaryGrades} &amp; Primary) in Khanatti, Mudalgi Taluk.
+              {school?.cmsContent?.admissionClassesText || `${SCHOOL_INFO.prePrimaryGrades} & Primary`}) in {school?.district || 'Khanatti, Mudalgi Taluk'}.
             </p>
             <div className="text-[11px] text-slate-400">
-              Village Khanatti, Mudalgi Taluk, Belagavi District, Karnataka - 591312
+              {school?.address || 'Village Khanatti, Mudalgi Taluk, Belagavi District, Karnataka - 591312'}
             </div>
           </div>
 
@@ -170,14 +176,14 @@ export default function Footer() {
         {/* Copyright & Note */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-400 gap-2 text-center sm:text-left">
           <div>
-            © <span id="currentYear">{currentYear}</span> Khanatti Education Society’s Shri
-            Siddharoodha English Medium School, Khanatti ({SCHOOL_INFO.registrationNo}). All rights
-            reserved.
+            © <span id="currentYear">{currentYear}</span> {school?.societyName || "Khanatti Education Society’s"} {school?.name || 'Shri Siddharoodha English Medium School'} ({school?.regNo || SCHOOL_INFO.registrationNo}). All rights reserved.
           </div>
           <div className="flex items-center gap-3">
-            <span>Official School Portal • Knowledge • Values • Excellence</span>
+            <Link to="/" className="text-amber-300 hover:text-amber-200 transition">
+              Powered by ShalaOne
+            </Link>
             <span className="text-slate-600">•</span>
-            <Link to="/portal/login" className="text-slate-400 hover:text-brand-gold transition underline underline-offset-2">
+            <Link to={portalLoginTo} className="text-slate-400 hover:text-brand-gold transition underline underline-offset-2">
               Staff Login
             </Link>
           </div>

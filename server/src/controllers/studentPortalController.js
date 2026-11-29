@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const Student = require('../models/Student');
 const Homework = require('../models/Homework');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 
 const getJwtSecret = () => process.env.JWT_SECRET || 'kes_jwt_secret_khanatti_2026';
@@ -88,11 +89,13 @@ exports.parentLogin = async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     let siblings = [];
 
     if (dbStatus.isConnected) {
       siblings = await Student.find({
+        schoolId,
         $or: [
           { primaryPhone: cleanPhone },
           { whatsappNumber: cleanPhone },
@@ -107,6 +110,7 @@ exports.parentLogin = async (req, res) => {
         .lean();
     } else {
       siblings = (memoryStore.students || []).filter((st) => {
+        if (String(st.schoolId || KES_SCHOOL_ID) !== String(schoolId)) return false;
         const isActive = !st.status || st.status === 'Active' || st.status === 'Enrolled';
         if (!isActive) return false;
         const phones = [
@@ -165,10 +169,11 @@ exports.parentLogin = async (req, res) => {
       });
     }
 
-    // Issue JWT token with role 'parent' and registered phone
+    // Issue JWT token with role 'parent', schoolId, and registered phone
     const token = jwt.sign(
       {
         role: 'parent',
+        schoolId,
         mobileNumber: cleanPhone,
         siblingIds: siblings.map((s) => s._id),
       },
@@ -182,7 +187,7 @@ exports.parentLogin = async (req, res) => {
 
     let homeworkList = [];
     if (dbStatus.isConnected) {
-      homeworkList = await Homework.find({ grade: { $in: queryGrades } })
+      homeworkList = await Homework.find({ schoolId, grade: { $in: queryGrades } })
         .sort({ assignedDate: -1, createdAt: -1 })
         .limit(40)
         .lean();

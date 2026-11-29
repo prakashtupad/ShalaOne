@@ -3,7 +3,10 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const School = require('../models/School');
 const { getDbStatus } = require('../config/db');
+const { ensurePlatformSeeded, KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
+const { findSchoolBySlug } = require('../middleware/tenantGuard');
 const memoryStore = require('../utils/memoryStore');
 const { protect, restrictTo } = require('../middleware/auth');
 
@@ -15,8 +18,10 @@ const signToken = (user) => {
   return jwt.sign(
     {
       id: user._id,
+      userId: user._id,
       email: user.email,
       role: user.role,
+      schoolId: user.schoolId || null,
       fullName: user.fullName,
     },
     getJwtSecret(),
@@ -32,57 +37,8 @@ const sanitizeUser = (userObj) => {
   return plain;
 };
 
-let demoUsersSynced = false;
-
-/**
- * Ensure default demo accounts exist (admin & teacher) and remove legacy super_admin accounts in MongoDB
- */
 const ensureDemoUsersSeeded = async () => {
-  const dbStatus = getDbStatus();
-  if (!dbStatus.isConnected || demoUsersSynced) return;
-
-  try {
-    // Remove legacy super_admin and old admin@keskhanatti.org accounts
-    await User.deleteMany({
-      $or: [
-        { role: 'super_admin' },
-        { email: 'prakashtuppad@gmail.com' },
-        { email: 'superadmin@keskhanatti.org' },
-        { email: 'admin@keskhanatti.org' },
-      ],
-    });
-
-    for (const seedUser of memoryStore.users) {
-      const configuredPassword =
-        (seedUser.passwordEnvKey ? process.env[seedUser.passwordEnvKey] : null) ||
-        seedUser.plainPassword;
-      if (!configuredPassword) continue;
-
-      const existing = await User.findOne({ email: seedUser.email }).select('+password');
-      if (!existing) {
-        await User.create({
-          fullName: seedUser.fullName,
-          email: seedUser.email,
-          password: configuredPassword,
-          role: seedUser.role,
-          phone: seedUser.phone,
-          assignedGrades: seedUser.assignedGrades,
-          isActive: true,
-        });
-      } else {
-        existing.fullName = seedUser.fullName;
-        existing.password = configuredPassword;
-        existing.role = seedUser.role;
-        existing.assignedGrades = seedUser.assignedGrades;
-        existing.isActive = true;
-        await existing.save();
-      }
-    }
-    demoUsersSynced = true;
-    console.log('[Auth] Synced Office Admin (admin@kes.com) and Teacher (teacher@keskhanatti.org) accounts in MongoDB.');
-  } catch (err) {
-    console.warn('[Auth] Auto-seed check warning:', err.message);
-  }
+  await ensurePlatformSeeded();
 };
 
 /**
@@ -91,7 +47,7 @@ const ensureDemoUsersSeeded = async () => {
  */
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body || {};
+    const { email, password, schoolSlug } = req.body || {};
 
     if (!email || !password) {
       return res.status(400).json({
@@ -102,12 +58,26 @@ router.post('/login', async (req, res) => {
 
     const normalizedEmail = String(email).trim().toLowerCase();
     const dbStatus = getDbStatus();
+    let targetSchool = null;
+    if (schoolSlug) {
+      targetSchool = await findSchoolBySlug(schoolSlug);
+      if (!targetSchool) {
+        return res.status(404).json({
+          success: false,
+          message: 'Selected school portal was not found or is suspended.',
+        });
+      }
+    }
+
     let user = null;
     let isPasswordValid = false;
 
     if (dbStatus.isConnected) {
       await ensureDemoUsersSeeded();
-      user = await User.findOne({ email: normalizedEmail }).select('+password');
+      const query = targetSchool
+        ? { email: normalizedEmail, $or: [{ schoolId: targetSchool._id }, { role: 'super_admin' }] }
+        : { email: normalizedEmail };
+      user = await User.findOne(query).select('+password');
       if (user) {
         isPasswordValid = await user.comparePassword(String(password));
         if (isPasswordValid && user.isActive) {
@@ -119,7 +89,13 @@ router.post('/login', async (req, res) => {
 
     // Fallback to memoryStore if MongoDB is offline or user is in memoryStore
     if (!user) {
-      const memUser = memoryStore.users.find((u) => u.email === normalizedEmail);
+      const memUser = memoryStore.users.find((u) => {
+        if (u.email !== normalizedEmail) return false;
+        if (targetSchool && u.role !== 'super_admin') {
+          return String(u.schoolId) === String(targetSchool._id);
+        }
+        return true;
+      });
       if (memUser) {
         isPasswordValid = await bcrypt.compare(String(password), memUser.password);
         if (isPasswordValid) {
@@ -143,12 +119,28 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    // Resolve schoolSlug for the authenticated user if they belong to a school
+    let resolvedSchoolSlug = targetSchool?.slug || null;
+    if (!resolvedSchoolSlug && user.schoolId) {
+      if (dbStatus.isConnected) {
+        const s = await School.findById(user.schoolId).select('slug').lean();
+        resolvedSchoolSlug = s?.slug || null;
+      } else {
+        const s = (memoryStore.schools || []).find((sc) => String(sc._id) === String(user.schoolId));
+        resolvedSchoolSlug = s?.slug || null;
+      }
+    }
+
     const token = signToken(user);
+    const sanitized = sanitizeUser(user);
+    if (resolvedSchoolSlug) {
+      sanitized.schoolSlug = resolvedSchoolSlug;
+    }
 
     return res.status(200).json({
       success: true,
       token,
-      user: sanitizeUser(user),
+      user: sanitized,
     });
   } catch (error) {
     console.error('[Auth Login Error]', error);
@@ -174,12 +166,13 @@ router.get('/me', protect, (req, res) => {
  * GET /api/v1/auth/users
  * Returns all staff accounts (restricted to admin).
  */
-router.get('/users', protect, restrictTo('admin'), async (req, res) => {
+router.get('/users', protect, restrictTo('admin', 'school_admin', 'super_admin'), async (req, res) => {
   try {
+    const schoolFilterId = req.schoolId || req.user.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
       await ensureDemoUsersSeeded();
-      const users = await User.find().sort({ createdAt: -1 }).lean();
+      const users = await User.find({ schoolId: schoolFilterId }).sort({ createdAt: -1 }).lean();
       return res.status(200).json({
         success: true,
         count: users.length,
@@ -187,10 +180,13 @@ router.get('/users', protect, restrictTo('admin'), async (req, res) => {
       });
     }
 
+    const filtered = memoryStore.users.filter(
+      (u) => String(u.schoolId) === String(schoolFilterId)
+    );
     return res.status(200).json({
       success: true,
-      count: memoryStore.users.length,
-      data: memoryStore.users.map(sanitizeUser),
+      count: filtered.length,
+      data: filtered.map(sanitizeUser),
     });
   } catch (error) {
     return res.status(500).json({
@@ -202,10 +198,11 @@ router.get('/users', protect, restrictTo('admin'), async (req, res) => {
 
 /**
  * POST /api/v1/auth/users
- * Allows admin to create admin or teacher accounts.
+ * Allows school_admin / admin to create admin, staff, or teacher accounts for their school.
  */
-router.post('/users', protect, restrictTo('admin'), async (req, res) => {
+router.post('/users', protect, restrictTo('admin', 'school_admin', 'super_admin'), async (req, res) => {
   try {
+    const schoolFilterId = req.schoolId || req.user.schoolId || KES_SCHOOL_ID;
     const {
       fullName,
       email,
@@ -230,10 +227,10 @@ router.post('/users', protect, restrictTo('admin'), async (req, res) => {
       });
     }
 
-    if (!['admin', 'teacher'].includes(role)) {
+    if (!['admin', 'school_admin', 'staff', 'teacher'].includes(role)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid role specified. Allowed roles: admin, teacher.',
+        message: 'Invalid role specified. Allowed roles: school_admin, admin, staff, teacher.',
       });
     }
 
@@ -241,15 +238,16 @@ router.post('/users', protect, restrictTo('admin'), async (req, res) => {
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      const existing = await User.findOne({ email: normalizedEmail });
+      const existing = await User.findOne({ schoolId: schoolFilterId, email: normalizedEmail });
       if (existing) {
         return res.status(409).json({
           success: false,
-          message: 'A staff account with this email already exists.',
+          message: 'A staff account with this email already exists in this school.',
         });
       }
 
       const newUser = await User.create({
+        schoolId: schoolFilterId,
         fullName: String(fullName).trim(),
         email: normalizedEmail,
         password: String(password),
@@ -268,17 +266,20 @@ router.post('/users', protect, restrictTo('admin'), async (req, res) => {
     }
 
     // Resilient fallback in memoryStore
-    const existingMem = memoryStore.users.find((u) => u.email === normalizedEmail);
+    const existingMem = memoryStore.users.find(
+      (u) => u.email === normalizedEmail && String(u.schoolId) === String(schoolFilterId)
+    );
     if (existingMem) {
       return res.status(409).json({
         success: false,
-        message: 'A staff account with this email already exists.',
+        message: 'A staff account with this email already exists in this school.',
       });
     }
 
     const hashedPassword = await bcrypt.hash(String(password), 10);
     const createdMemUser = {
       _id: new mongoose.Types.ObjectId().toString(),
+      schoolId: schoolFilterId,
       fullName: String(fullName).trim(),
       email: normalizedEmail,
       password: hashedPassword,

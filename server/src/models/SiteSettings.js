@@ -2,6 +2,13 @@ const mongoose = require('mongoose');
 
 const siteSettingsSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      unique: true,
+      index: true,
+    },
     enableBirthdayTicker: {
       type: Boolean,
       default: true,

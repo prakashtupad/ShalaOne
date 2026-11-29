@@ -1,5 +1,5 @@
-require('dotenv').config();
 const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -17,13 +17,23 @@ const birthdayRoutes = require('./routes/birthdayRoutes');
 const studentPortalRoutes = require('./routes/studentPortalRoutes');
 const uploadRoutes = require('./routes/uploadRoutes');
 const holidayRoutes = require('./routes/holidayRoutes');
+const superAdminRoutes = require('./routes/superAdminRoutes');
+const publicTenantRoutes = require('./routes/publicTenantRoutes');
+const tenantErpRoutes = require('./routes/tenantErpRoutes');
+const timetableRoutes = require('./routes/timetableRoutes');
 const { seedDefaultHolidays } = require('./seed/seedHolidays');
+const { ensurePlatformSeeded } = require('./config/seedDefaultTemplate');
+const { resolvePublicTenant, tenantGuard } = require('./middleware/tenantGuard');
+const { protect, protectStaffOrParent } = require('./middleware/auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Connect to MongoDB Atlas / Local instance & auto-seed 2026-2027 holiday calendar if empty
+// Connect to MongoDB Atlas / Local instance & auto-seed Super Admin, KES Tenant #1, and holidays
 connectDB().then(() => {
+  ensurePlatformSeeded().catch((err) => {
+    console.error('[Platform Auto-Seed Error]', err.message);
+  });
   seedDefaultHolidays({ onlyIfEmpty: true }).catch((err) => {
     console.error('[Holiday Auto-Seed Error]', err.message);
   });
@@ -41,7 +51,7 @@ app.use(
       ? [process.env.CLIENT_ORIGIN, 'http://localhost:5173', 'http://127.0.0.1:5173']
       : '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-school-slug'],
   })
 );
 app.use(express.json({ limit: '5mb' }));
@@ -67,20 +77,31 @@ app.get('/api/v1/health', (req, res) => {
   });
 });
 
-// Public & Portal API v1 Routes
-app.use('/api/v1/enquiries', enquiryRoutes);
-app.use('/api/v1/notices', noticeRoutes);
+// Multi-Tenant ShalaOne Platform & Tenant Routes
+app.use('/api/super-admin', superAdminRoutes);
+app.use('/api/v1/super-admin', superAdminRoutes);
+app.use('/api/public', publicTenantRoutes);
+app.use('/api/v1/public', publicTenantRoutes);
+app.use('/api/s/:slug/erp', tenantErpRoutes);
+app.use('/api/v1/s/:slug/erp', tenantErpRoutes);
+app.use('/api/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
+app.use('/api/v1/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
+app.use('/api/v1/timetables', protectStaffOrParent, resolvePublicTenant, tenantGuard, timetableRoutes);
+
+// Legacy / Default Tenant API v1 Routes (resolves x-school-slug or defaults to kes-khanatti)
+app.use('/api/v1/enquiries', resolvePublicTenant, enquiryRoutes);
+app.use('/api/v1/notices', resolvePublicTenant, noticeRoutes);
 app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/admin', adminRoutes);
-app.use('/api/v1/teacher', teacherRoutes);
-app.use('/api/v1/attendance', attendanceRoutes);
-app.use('/api/v1/students', studentRoutes);
-app.use('/api/v1/content', siteContentRoutes);
-app.use('/api/v1/payments', paymentRoutes);
-app.use('/api/v1/birthdays', birthdayRoutes);
-app.use('/api/v1/student-portal', studentPortalRoutes);
-app.use('/api/v1/upload', uploadRoutes);
-app.use('/api/v1/holidays', holidayRoutes);
+app.use('/api/v1/admin', resolvePublicTenant, adminRoutes);
+app.use('/api/v1/teacher', resolvePublicTenant, teacherRoutes);
+app.use('/api/v1/attendance', resolvePublicTenant, attendanceRoutes);
+app.use('/api/v1/students', resolvePublicTenant, studentRoutes);
+app.use('/api/v1/content', resolvePublicTenant, siteContentRoutes);
+app.use('/api/v1/payments', resolvePublicTenant, paymentRoutes);
+app.use('/api/v1/birthdays', resolvePublicTenant, birthdayRoutes);
+app.use('/api/v1/student-portal', resolvePublicTenant, studentPortalRoutes);
+app.use('/api/v1/upload', resolvePublicTenant, uploadRoutes);
+app.use('/api/v1/holidays', resolvePublicTenant, holidayRoutes);
 
 // 404 Handler for unknown API routes
 app.use('/api/*', (req, res) => {

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const SiteContent = require('../models/SiteContent');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
 
@@ -38,12 +39,13 @@ async function ensureSeededIfEmpty() {
 exports.getSiteContent = async (req, res) => {
   try {
     const { section, includeInactive } = req.query;
+    const schoolId = req.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
       await ensureSeededIfEmpty();
 
-      const filter = {};
+      const filter = { schoolId };
       if (section && ALLOWED_SECTIONS.includes(section)) {
         filter.section = section;
       }
@@ -64,7 +66,9 @@ exports.getSiteContent = async (req, res) => {
     }
 
     // MemoryStore fallback
-    let results = [...(memoryStore.siteContent || [])];
+    let results = [...(memoryStore.siteContent || [])].filter(
+      (item) => String(item.schoolId || KES_SCHOOL_ID) === String(schoolId)
+    );
     if (section && ALLOWED_SECTIONS.includes(section)) {
       results = results.filter((item) => item.section === section);
     }

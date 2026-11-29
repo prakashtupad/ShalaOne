@@ -37,6 +37,12 @@ const studentAttendanceRecordSchema = new mongoose.Schema(
 
 const studentAttendanceSchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     date: {
       type: String, // Format: "YYYY-MM-DD"
       required: [true, 'Attendance date (YYYY-MM-DD) is required'],
@@ -75,9 +81,9 @@ const studentAttendanceSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// One consolidated daily roll sheet per class/section/date
-studentAttendanceSchema.index({ date: 1, grade: 1, section: 1 }, { unique: true });
+// One consolidated daily roll sheet per school/class/section/date
+studentAttendanceSchema.index({ schoolId: 1, date: 1, grade: 1, section: 1 }, { unique: true });
 // Fast student-level monthly attendance queries
-studentAttendanceSchema.index({ 'records.studentId': 1, date: 1 });
+studentAttendanceSchema.index({ schoolId: 1, 'records.studentId': 1, date: 1 });
 
 module.exports = mongoose.model('StudentAttendance', studentAttendanceSchema);

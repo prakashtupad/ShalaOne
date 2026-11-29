@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, Phone } from 'lucide-react';
 import { SCHOOL_INFO } from '../../constants/schoolData';
+import { useTenant } from '../../context/TenantContext';
 import { getStudentInitials } from './SiblingSwitcherHeader';
 import OfficialDigitalSignature from '../common/OfficialDigitalSignature';
 
@@ -42,7 +43,16 @@ export default function StudentIdCard({
   orientation = 'portrait',
   side = 'front',
 }) {
+  const { school } = useTenant();
   if (!student) return null;
+
+  const schoolLogoUrl = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl || '/images/logo.jpg';
+  const societyName = (school?.societyName || "KHANATTI EDUCATION SOCIETY'S").toUpperCase();
+  const schoolNameUpper = (school?.name || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL').toUpperCase();
+  const schoolNameDisplay = school?.name || 'Shri Siddharoodha English Medium School';
+  const schoolLocation = school?.district || 'Khanatti, Mudalagi Taluk';
+  const schoolPhone = school?.phone || SCHOOL_INFO.phoneDisplay;
+  const schoolEmail = school?.email || SCHOOL_INFO.email;
 
   const isPortrait = orientation === 'portrait';
   const photoUrl = student.documents?.studentPhotoUrl || '';
@@ -80,21 +90,21 @@ export default function StudentIdCard({
         className={`${cardDimensions} bg-white rounded-2xl border-2 border-[#1A365D] shadow-md overflow-hidden flex flex-col justify-between select-none text-slate-800 relative flex-shrink-0`}
       >
         {/* Top Navy Header */}
-        <div className="bg-[#1A365D] text-white px-3.5 py-2.5 flex items-center gap-2.5 border-b-[3px] border-[#D97706]">
+        <div className="bg-brand-navy text-white px-3.5 py-2.5 flex items-center gap-2.5 border-b-[3px] border-brand-gold">
           <img
-            src={SCHOOL_INFO.logoUrl || '/images/logo.jpg'}
-            alt="KES Logo"
-            className="w-9 h-9 rounded-full object-contain bg-white p-0.5 border-2 border-[#D97706] flex-shrink-0"
+            src={schoolLogoUrl}
+            alt="School Logo"
+            className="w-9 h-9 rounded-full object-contain bg-white p-0.5 border-2 border-brand-gold flex-shrink-0"
           />
           <div className="min-w-0">
             <div className="text-[6.8px] font-bold uppercase tracking-wider text-amber-300 truncate">
-              KHANATTI EDUCATION SOCIETY&apos;S
+              {societyName}
             </div>
             <div className="text-[9.5px] font-serif font-bold leading-tight">
-              SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL
+              {schoolNameUpper}
             </div>
             <div className="text-[7.5px] text-slate-200 leading-tight mt-0.5">
-              Khanatti, Mudalagi Taluk
+              {schoolLocation}
             </div>
           </div>
         </div>
@@ -129,11 +139,11 @@ export default function StudentIdCard({
               <div className="text-slate-800 mt-1 text-[9.5px]">
                 Phone:{' '}
                 <strong className="font-mono text-[#1A365D]">
-                  {SCHOOL_INFO.phoneDisplay}
+                  {schoolPhone}
                 </strong>
               </div>
               <div className="text-[9px] text-slate-600 mt-0.5">
-                Email: {SCHOOL_INFO.email}
+                Email: {schoolEmail}
               </div>
             </div>
 
@@ -161,7 +171,7 @@ export default function StudentIdCard({
           <div className="pt-1.5 border-t border-slate-200 text-center text-[8px] text-slate-600 leading-tight">
             If found, please return to:{' '}
             <strong className="text-[#1A365D]">
-              Shri Siddharoodha English Medium School, Khanatti, Mudalagi Taluk
+              {schoolNameDisplay}, {schoolLocation}
             </strong>
           </div>
         </div>
@@ -173,25 +183,25 @@ export default function StudentIdCard({
   if (isPortrait) {
     return (
       <div
-        className={`${cardDimensions} bg-white rounded-2xl border-2 border-[#1A365D] shadow-md overflow-hidden flex flex-col justify-between select-none text-slate-800 relative flex-shrink-0`}
+        className={`${cardDimensions} bg-white rounded-2xl border-2 border-brand-navy shadow-md overflow-hidden flex flex-col justify-between select-none text-slate-800 relative flex-shrink-0`}
       >
         {/* Top Navy Header with Gold Bottom Border */}
-        <div className="bg-[#1A365D] text-white px-3 pt-2.5 pb-2 border-b-[3px] border-[#D97706]">
+        <div className="bg-brand-navy text-white px-3 pt-2.5 pb-2 border-b-[3px] border-brand-gold">
           <div className="flex items-center gap-2">
             <img
-              src={SCHOOL_INFO.logoUrl || '/images/logo.jpg'}
+              src={schoolLogoUrl}
               alt="School Crest"
-              className="w-10 h-10 rounded-full object-contain bg-white p-0.5 border-2 border-[#D97706] flex-shrink-0"
+              className="w-10 h-10 rounded-full object-contain bg-white p-0.5 border-2 border-brand-gold flex-shrink-0"
             />
             <div className="text-left min-w-0">
               <div className="text-[6.8px] font-bold uppercase tracking-wider text-amber-300 leading-tight">
-                KHANATTI EDUCATION SOCIETY&apos;S
+                {societyName}
               </div>
               <div className="text-[9.5px] font-serif font-bold text-white leading-tight mt-0.5">
-                SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL
+                {schoolNameUpper}
               </div>
               <div className="text-[7.5px] font-semibold text-slate-200 leading-tight mt-0.5">
-                Khanatti, Mudalagi Taluk
+                {schoolLocation}
               </div>
               <div className="text-[6.4px] font-bold uppercase tracking-wider text-amber-200/95 mt-0.5">
                 PERMANENT STUDENT IDENTITY CARD
@@ -345,21 +355,21 @@ export default function StudentIdCard({
       className={`${cardDimensions} bg-white rounded-2xl border-2 border-[#1A365D] shadow-md overflow-hidden flex flex-col justify-between select-none text-slate-800 relative flex-shrink-0`}
     >
       {/* Top Navy Header with Gold Bottom Border */}
-      <div className="bg-[#1A365D] text-white px-3.5 py-2 flex items-center gap-2 border-b-[3px] border-[#D97706]">
+      <div className="bg-brand-navy text-white px-3.5 py-2 flex items-center gap-2 border-b-[3px] border-brand-gold">
         <img
-          src={SCHOOL_INFO.logoUrl || '/images/logo.jpg'}
+          src={schoolLogoUrl}
           alt="School Crest"
-          className="w-8 h-8 rounded-full object-contain bg-white p-0.5 border border-[#D97706] flex-shrink-0"
+          className="w-8 h-8 rounded-full object-contain bg-white p-0.5 border border-brand-gold flex-shrink-0"
         />
         <div className="min-w-0">
           <div className="text-[6.8px] font-bold uppercase tracking-wider text-amber-300 truncate">
-            KHANATTI EDUCATION SOCIETY&apos;S
+            {societyName}
           </div>
           <div className="text-[10.5px] font-serif font-bold text-white leading-tight truncate">
-            SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL
+            {schoolNameUpper}
           </div>
           <div className="text-[7px] text-slate-200 leading-tight">
-            Khanatti, Mudalagi Taluk • Permanent Student Identity Card
+            {schoolLocation} • Permanent Student Identity Card
           </div>
         </div>
       </div>

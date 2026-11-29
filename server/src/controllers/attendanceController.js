@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Attendance = require('../models/Attendance');
 const User = require('../models/User');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const {
   checkDateHolidayStatus,
@@ -475,6 +476,7 @@ const getMyAttendanceHistory = async (req, res) => {
  */
 const getAdminDailyRegister = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const { dateKey, utcDate } = parseDateInfo(req.query.date || new Date());
     const dbStatus = getDbStatus();
 
@@ -482,15 +484,15 @@ const getAdminDailyRegister = async (req, res) => {
     let attendanceList = [];
 
     if (dbStatus.isConnected) {
-      staffList = await User.find({ isActive: true })
+      staffList = await User.find({ schoolId, isActive: true })
         .select('fullName email role phone assignedGrades isActive')
         .sort({ role: 1, fullName: 1 })
         .lean();
 
-      attendanceList = await Attendance.find({ date: utcDate }).lean();
+      attendanceList = await Attendance.find({ schoolId, date: utcDate }).lean();
     } else {
       staffList = memoryStore.users
-        .filter((u) => u.isActive !== false)
+        .filter((u) => String(u.schoolId) === String(schoolId) && u.isActive !== false)
         .map((u) => ({
           _id: u._id,
           fullName: u.fullName,

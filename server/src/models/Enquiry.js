@@ -4,9 +4,14 @@ const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const EnquirySchema = new mongoose.Schema(
   {
+    schoolId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'School',
+      required: [true, 'schoolId is required'],
+      index: true,
+    },
     referenceId: {
       type: String,
-      unique: true,
       required: true,
       index: true,
     },
@@ -141,7 +146,8 @@ EnquirySchema.pre('validate', function (next) {
   next();
 });
 
-EnquirySchema.index({ createdAt: -1 });
-EnquirySchema.index({ status: 1, createdAt: -1 });
+EnquirySchema.index({ schoolId: 1, referenceId: 1 }, { unique: true });
+EnquirySchema.index({ schoolId: 1, createdAt: -1 });
+EnquirySchema.index({ schoolId: 1, status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Enquiry', EnquirySchema);

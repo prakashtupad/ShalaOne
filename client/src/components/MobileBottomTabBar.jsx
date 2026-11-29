@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Home, FileText, Lock, Bell, PhoneCall } from 'lucide-react';
+import { useTenant } from '../context/TenantContext';
 
 const TABS = [
   { id: 'home', label: 'Home', href: '#home', route: '/', icon: Home },
@@ -13,36 +14,45 @@ const TABS = [
 export default function MobileBottomTabBar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const isLoginRoute = location.pathname === '/portal/login';
+  const { slug } = useTenant();
+  const isTenantRoute = location.pathname.startsWith('/s/');
+  const basePrefix = isTenantRoute ? `/s/${slug}` : '';
+  const isLoginRoute = location.pathname.endsWith('/portal/login');
   const [activeTab, setActiveTab] = useState(isLoginRoute ? 'portal' : 'home');
 
   useEffect(() => {
-    if (location.pathname === '/portal/login') {
+    if (isLoginRoute) {
       setActiveTab('portal');
-    } else if (location.pathname === '/' || location.pathname === '/enquiry') {
-      const h = location.hash || (location.pathname === '/enquiry' ? '#enquiry' : '');
+    } else if (
+      location.pathname === '/' ||
+      location.pathname === '/enquiry' ||
+      location.pathname === `/s/${slug}` ||
+      location.pathname === `/s/${slug}/enquiry`
+    ) {
+      const h = location.hash || (location.pathname.endsWith('/enquiry') ? '#enquiry' : '');
       if (h === '#enquiry') setActiveTab('admissions');
       else if (h === '#news') setActiveTab('notices');
       else if (h === '#contact') setActiveTab('contact');
       else setActiveTab('home');
     }
-  }, [location.pathname, location.hash]);
+  }, [location.pathname, location.hash, isLoginRoute, slug]);
 
   // Strict scope guard: render ONLY on public website & /portal/login, never inside logged-in /portal/* dashboards
-  if (location.pathname.startsWith('/portal') && !isLoginRoute) {
+  if (location.pathname.includes('/portal') && !isLoginRoute) {
     return null;
   }
 
   const handleTabClick = (tab) => {
     setActiveTab(tab.id);
     if (tab.to) {
-      navigate(tab.to);
+      navigate(`${basePrefix}${tab.to}`);
       return;
     }
 
     // If currently on /portal/login, navigate back to the public page / anchor
     if (isLoginRoute) {
-      navigate(tab.route || '/');
+      const targetRoute = tab.route === '/' ? (basePrefix || '/') : `${basePrefix}${tab.route}`;
+      navigate(targetRoute);
       return;
     }
 

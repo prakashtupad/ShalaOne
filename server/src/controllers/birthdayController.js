@@ -2,6 +2,7 @@ const Student = require('../models/Student');
 const User = require('../models/User');
 const SiteSettings = require('../models/SiteSettings');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 
 const isDbConnected = () => getDbStatus().isConnected;
@@ -31,6 +32,7 @@ const isSameDayAndMonth = (dobValue, day, month) => {
 // GET /api/v1/birthdays/today & GET /api/v1/content/today-birthdays
 exports.getTodayBirthdays = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const today = new Date();
     const currentDay = today.getDate();
     const currentMonth = today.getMonth() + 1; // 1-indexed for MongoDB $month
@@ -40,14 +42,15 @@ exports.getTodayBirthdays = async (req, res) => {
     let staffMatches = [];
 
     if (isDbConnected()) {
-      // 1. Fetch or initialize site settings
-      settings = await SiteSettings.findOne();
+      // 1. Fetch or initialize site settings for this school
+      settings = await SiteSettings.findOne({ schoolId });
       if (!settings) {
-        settings = await SiteSettings.create({});
+        settings = await SiteSettings.create({ schoolId });
       }
 
-      // 2. Query Students matching today's date ($dayOfMonth and $month)
+      // 2. Query Students matching today's date ($dayOfMonth and $month) scoped by schoolId
       studentMatches = await Student.find({
+        schoolId,
         status: { $in: ['Active', 'Enrolled'] },
         displayBirthdayPublicly: { $ne: false },
         dateOfBirth: { $type: 'date' },
@@ -61,8 +64,9 @@ exports.getTodayBirthdays = async (req, res) => {
         'studentName gender grade section primaryPhone father mother residentialAddress documents dateOfBirth honorific'
       );
 
-      // 3. Query Faculty / Staff matching today's date
+      // 3. Query Faculty / Staff matching today's date scoped by schoolId
       staffMatches = await User.find({
+        schoolId,
         isActive: true,
         displayBirthdayPublicly: { $ne: false },
         dateOfBirth: { $type: 'date' },
@@ -82,6 +86,7 @@ exports.getTodayBirthdays = async (req, res) => {
 
       studentMatches = (memoryStore.students || []).filter(
         (s) =>
+          String(s.schoolId || KES_SCHOOL_ID) === String(schoolId) &&
           ['Active', 'Enrolled'].includes(s.status || 'Active') &&
           s.displayBirthdayPublicly !== false &&
           isSameDayAndMonth(s.dateOfBirth, currentDay, currentMonth)
@@ -89,6 +94,7 @@ exports.getTodayBirthdays = async (req, res) => {
 
       staffMatches = (memoryStore.users || []).filter(
         (u) =>
+          String(u.schoolId) === String(schoolId) &&
           u.isActive !== false &&
           u.displayBirthdayPublicly !== false &&
           isSameDayAndMonth(u.dateOfBirth, currentDay, currentMonth)

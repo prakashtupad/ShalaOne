@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const StudentAttendance = require('../models/StudentAttendance');
 const Student = require('../models/Student');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const {
   isSundayDateStr,
@@ -123,12 +124,14 @@ exports.getClassAttendanceSheet = async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     let rosterStudents = [];
     let existingSheet = null;
 
     if (dbStatus.isConnected) {
       const studentFilter = {
+        schoolId,
         grade,
         status: { $in: ['Active', 'Enrolled'] },
       };
@@ -144,13 +147,14 @@ exports.getClassAttendanceSheet = async (req, res) => {
         .sort({ rollNumber: 1, studentName: 1 })
         .lean();
 
-      existingSheet = await StudentAttendance.findOne({ date, grade, section })
+      existingSheet = await StudentAttendance.findOne({ schoolId, date, grade, section })
         .populate('markedBy', 'fullName email role')
         .lean();
     } else {
       memoryStore.studentAttendance = memoryStore.studentAttendance || [];
       rosterStudents = (memoryStore.students || [])
         .filter((s) => {
+          if (String(s.schoolId || KES_SCHOOL_ID) !== String(schoolId)) return false;
           const active = !s.status || ['Active', 'Enrolled'].includes(s.status);
           const gradeMatch = s.grade === grade;
           const secMatch =

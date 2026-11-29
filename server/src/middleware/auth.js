@@ -90,10 +90,11 @@ exports.protectStaffOrParent = async (req, res, next) => {
 
     const decoded = jwt.verify(token, getJwtSecret());
 
-    // Parent Portal JWT (issued by POST /api/v1/student-portal/login)
+    // Parent Portal JWT (issued by POST /api/v1/student-portal/login or /api/public/s/:slug/student-portal/login)
     if (decoded.role === 'parent') {
       req.user = {
         role: 'parent',
+        schoolId: decoded.schoolId || null,
         mobileNumber: decoded.mobileNumber || '',
         siblingIds: Array.isArray(decoded.siblingIds)
           ? decoded.siblingIds.map((id) => String(id))
@@ -114,13 +115,16 @@ exports.protectStaffOrParent = async (req, res, next) => {
 
 /**
  * Middleware factory: Enforces role permissions with 403 Forbidden on failure.
+ * Treats 'school_admin' as equivalent to 'admin' for school-scoped routes.
  */
 exports.restrictTo = (...roles) => {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    const userRole = req.user?.role;
+    const isSchoolAdminAllowed = userRole === 'school_admin' && roles.includes('admin');
+    if (!req.user || (!roles.includes(userRole) && !isSchoolAdminAllowed)) {
       return res.status(403).json({
         success: false,
-        message: `Access denied. Role '${req.user?.role || 'unknown'}' is not authorized for this resource.`,
+        message: `Access denied. Role '${userRole || 'unknown'}' is not authorized for this resource.`,
       });
     }
     next();
