@@ -122,6 +122,15 @@ const SchoolSchema = new mongoose.Schema(
         type: String,
         default: '2026–27 ನೇ ಶೈಕ್ಷಣಿಕ ವರ್ಷದ ಪ್ರವೇಶಾತಿಗಳು ಪ್ರಾರಂಭವಾಗಿವೆ',
       },
+      headerTabs: {
+        home: { type: Boolean, default: true },
+        about: { type: Boolean, default: true },
+        leadership: { type: Boolean, default: true },
+        admissions: { type: Boolean, default: true },
+        campusLife: { type: Boolean, default: true },
+        news: { type: Boolean, default: true },
+        contact: { type: Boolean, default: true },
+      },
       heroSlides: [
         {
           titleEn: String,

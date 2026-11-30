@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
+import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
 
 const DEFAULT_SLIDES = [
   {
@@ -101,29 +103,54 @@ const KN_FALLBACK_BY_TEXT = DEFAULT_SLIDES.reduce((acc, s) => {
 
 export default function HeroCarousel() {
   const { language, t, tContent } = useLanguage();
-  const [slides, setSlides] = useState(DEFAULT_SLIDES);
+  const { slug } = useTenant();
+  const isKes = !slug || slug === 'kes-khanatti';
+  const [slides, setSlides] = useState(() => {
+    const cached = readTenantCache(slug, 'hero_carousel');
+    return Array.isArray(cached) && cached.length > 0 ? cached : [];
+  });
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef(null);
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/content?section=hero_carousel')
+    let networkResolved = false;
+    const syncCached = readTenantCache(slug, 'hero_carousel');
+    if (Array.isArray(syncCached) && syncCached.length > 0) {
+      setSlides(syncCached);
+      setCurrentSlide(0);
+    } else {
+      setSlides([]);
+      readTenantCacheAsync(slug, 'hero_carousel').then((idbCached) => {
+        if (active && !networkResolved && Array.isArray(idbCached) && idbCached.length > 0) {
+          setSlides(idbCached);
+          setCurrentSlide(0);
+        }
+      });
+    }
+    const headers = slug ? { 'x-school-slug': slug } : {};
+    fetch('/api/v1/content?section=hero_carousel', { headers, cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         const remoteSlides = data.data || data.items || [];
         if (active && data && data.success !== false && remoteSlides.length > 0) {
+          networkResolved = true;
           setSlides(remoteSlides);
+          writeTenantCache(slug, 'hero_carousel', remoteSlides);
           setCurrentSlide(0);
+        } else if (active && isKes) {
+          networkResolved = true;
+          setSlides(DEFAULT_SLIDES);
         }
       })
       .catch(() => {
-        // Keep DEFAULT_SLIDES fallback if offline
+        if (active && isKes) setSlides(DEFAULT_SLIDES);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [slug, isKes]);
 
   const slideCount = slides.length || 1;
 
@@ -181,6 +208,44 @@ export default function HeroCarousel() {
           onKeyDown={handleKeyDown}
           className="relative min-h-[420px] sm:min-h-[460px] lg:min-h-[500px] flex items-center focus:outline-none"
         >
+          {slides.length === 0 && (
+            <div className="w-full px-4 sm:px-6 lg:px-8 py-10 sm:py-12 lg:py-14">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                <div className="lg:col-span-6 space-y-4">
+                  <span className="inline-block px-3 py-1 rounded-full bg-brand-gold/20 border border-brand-gold/40 text-brand-goldSoft text-[11px] font-bold uppercase tracking-wider">
+                    WELCOME TO OUR SCHOOL
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold font-serif leading-tight text-white">
+                    Inspiring with Values &amp; Quality Education
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-xl">
+                    Nurturing curious, disciplined, and compassionate learners with modern classrooms, strong moral values, and holistic growth.
+                  </p>
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <a
+                      href="#enquiry"
+                      className="inline-flex items-center gap-2 bg-brand-gold hover:bg-brand-goldLight text-brand-navyDark font-bold px-5 py-2.5 rounded-lg text-sm shadow-md transition"
+                    >
+                      Enquire About Admission →
+                    </a>
+                    <a
+                      href="#about"
+                      className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white font-semibold px-5 py-2.5 rounded-lg text-sm border border-white/20 transition"
+                    >
+                      Learn More
+                    </a>
+                  </div>
+                </div>
+                <div className="lg:col-span-6">
+                  <div className="w-full aspect-[16/10] rounded-2xl bg-white/10 border border-white/15 animate-pulse flex items-center justify-center">
+                    <span className="text-xs font-semibold text-white/60 tracking-wider uppercase">
+                      Loading Campus Highlights...
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           {slides.map((slide, index) => {
             const isActive = index === currentSlide;
             const translateWithFallback = (field, rawFallback = '') => {

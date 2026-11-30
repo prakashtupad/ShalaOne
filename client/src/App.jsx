@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
-import { TenantProvider } from './context/TenantContext';
+import { TenantProvider, useTenant } from './context/TenantContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 // ShalaOne Platform Pages
@@ -49,7 +49,10 @@ import StudentParentPortal from './components/portal/StudentParentPortal';
 
 function PublicHomePage({ defaultHash = '' }) {
   const { isAuthenticated, logout } = useAuth();
+  const { school } = useTenant();
   const { hash } = useLocation();
+  const headerTabs = school?.cmsContent?.headerTabs || {};
+  const isTabVisible = (tabId) => headerTabs[tabId] !== false;
 
   // Automatically end staff portal session whenever the user returns to the public website
   // so clicking "Staff Portal" requires signing in again.
@@ -135,14 +138,14 @@ function PublicHomePage({ defaultHash = '' }) {
       <main className="flex-grow" id="home">
         <HeroCarousel />
         <MobileQuickActionsGrid />
-        <AboutSection />
-        <OurLeadership />
-        <CampusLifeSection />
-        <AdmissionsCallout />
-        <NewsSection />
+        {isTabVisible('about') && <AboutSection />}
+        {isTabVisible('leadership') && <OurLeadership />}
+        {isTabVisible('campusLife') && <CampusLifeSection />}
+        {isTabVisible('admissions') && <AdmissionsCallout />}
+        {isTabVisible('news') && <NewsSection />}
         <UpcomingHolidaysSection />
         <EnquiryForm />
-        <ContactSection />
+        {isTabVisible('contact') && <ContactSection />}
       </main>
 
       {/* 4. Navy Footer */}

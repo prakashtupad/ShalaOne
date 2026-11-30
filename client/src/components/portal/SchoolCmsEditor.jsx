@@ -7,11 +7,32 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant, applyTenantTheme } from '../../context/TenantContext';
 import OfficialDigitalSignature from '../common/OfficialDigitalSignature';
 import WebsiteContentDesk from './WebsiteContentDesk';
+
+const HEADER_TAB_OPTIONS = [
+  { id: 'home', label: 'Home', desc: 'Top navigation Home link' },
+  { id: 'about', label: 'About Us', desc: 'About section & nav tab' },
+  { id: 'leadership', label: 'Our Leadership', desc: 'Founder / Chairman messages' },
+  { id: 'admissions', label: 'Admissions', desc: 'Admissions callout & tab' },
+  { id: 'campusLife', label: 'Campus Life', desc: 'Campus gallery & birthday corner' },
+  { id: 'news', label: 'News & Events', desc: 'Notices & circulars section' },
+  { id: 'contact', label: 'Contact Us', desc: 'Address, map & office hours' },
+];
+
+const DEFAULT_HEADER_TABS = {
+  home: true,
+  about: true,
+  leadership: true,
+  admissions: true,
+  campusLife: true,
+  news: true,
+  contact: true,
+};
 
 export default function SchoolCmsEditor() {
   const { token } = useAuth();
@@ -20,7 +41,14 @@ export default function SchoolCmsEditor() {
   // Default to the full visual WebsiteContentDesk (Hero, About, Campus Life, Leadership, Birthday Widgets)
   const [mode, setMode] = useState('sections'); // 'sections' | 'branding'
   const [saving, setSaving] = useState(false);
+  const [savingTabs, setSavingTabs] = useState(false);
+  const [tabNotice, setTabNotice] = useState('');
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
+
+  const [headerTabs, setHeaderTabs] = useState(() => ({
+    ...DEFAULT_HEADER_TABS,
+    ...(school?.cmsContent?.headerTabs || {}),
+  }));
 
   const [form, setForm] = useState({
     name: school?.name || '',
@@ -73,8 +101,46 @@ export default function SchoolCmsEditor() {
         signatoryTitle: school.branding?.signatoryTitle || 'CHAIRMAN / PRINCIPAL',
       },
     });
+    setHeaderTabs({
+      ...DEFAULT_HEADER_TABS,
+      ...(school.cmsContent?.headerTabs || {}),
+    });
     setStatusMsg({ type: '', text: '' });
   }, [school]);
+
+  const handleToggleHeaderTab = async (tabId) => {
+    const nextTabs = { ...headerTabs, [tabId]: !headerTabs[tabId] };
+    setHeaderTabs(nextTabs);
+    setSavingTabs(true);
+    setTabNotice('');
+    try {
+      const res = await fetch(`/api/v1/s/${encodeURIComponent(slug)}/erp/cms`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          cmsContent: {
+            ...(school?.cmsContent || {}),
+            headerTabs: nextTabs,
+          },
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to update header tabs.');
+      }
+      setSchool(json.data);
+      setTabNotice('Header tabs updated!');
+      setTimeout(() => setTabNotice(''), 2500);
+    } catch (err) {
+      setHeaderTabs(headerTabs);
+      setTabNotice(err.message || 'Could not save tab change.');
+    } finally {
+      setSavingTabs(false);
+    }
+  };
 
   const handleSaveBranding = async (e) => {
     e.preventDefault();
@@ -138,8 +204,67 @@ export default function SchoolCmsEditor() {
         </button>
       </div>
 
-      {/* TAB 1: Full Visual WebsiteContentDesk (Hero Carousel, About Us, Campus Life, Leadership, Birthday Widgets) */}
-      {mode === 'sections' && <WebsiteContentDesk key={slug} />}
+      {/* TAB 1: Header Tabs Visibility + Full Visual WebsiteContentDesk */}
+      {mode === 'sections' && (
+        <div className="space-y-5">
+          {/* Header Navigation & Section Visibility Config */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center flex-shrink-0">
+                  <SlidersHorizontal className="w-4 h-4 text-[#D97706]" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-brand-navy">
+                    Header Navigation Tabs &amp; Website Sections
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Check or uncheck tabs to show or hide them in your school website header, footer, and homepage (e.g., uncheck <strong>Our Leadership</strong> to hide it).
+                  </p>
+                </div>
+              </div>
+              {(savingTabs || tabNotice) && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {savingTabs ? 'Saving...' : tabNotice}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+              {HEADER_TAB_OPTIONS.map((tab) => {
+                const enabled = headerTabs[tab.id] !== false;
+                return (
+                  <label
+                    key={tab.id}
+                    className={`flex items-start gap-2 p-2.5 rounded-xl border text-left cursor-pointer transition-all select-none ${
+                      enabled
+                        ? 'bg-slate-50/90 border-brand-navy/25 text-brand-navy shadow-2xs'
+                        : 'bg-slate-50/40 border-slate-200 text-slate-400 opacity-75'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      disabled={savingTabs}
+                      onChange={() => handleToggleHeaderTab(tab.id)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-navy focus:ring-brand-gold cursor-pointer"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold leading-tight truncate">{tab.label}</div>
+                      <div className="text-[10px] text-slate-500 leading-tight mt-0.5 line-clamp-2">
+                        {tab.desc}
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <WebsiteContentDesk key={slug} />
+        </div>
+      )}
 
       {/* TAB 2: School Identity, Theme Palette & Digital Seal */}
       {mode === 'branding' && (

@@ -9,6 +9,7 @@ const { ensurePlatformSeeded, KES_SCHOOL_ID } = require('../config/seedDefaultTe
 const { findSchoolBySlug } = require('../middleware/tenantGuard');
 const memoryStore = require('../utils/memoryStore');
 const { protect, restrictTo } = require('../middleware/auth');
+const { loginRateLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
@@ -45,7 +46,7 @@ const ensureDemoUsersSeeded = async () => {
  * POST /api/v1/auth/login
  * Validates email and password, returns JWT and sanitized user profile.
  */
-router.post('/login', async (req, res) => {
+router.post('/login', loginRateLimiter, async (req, res) => {
   try {
     const { email, password, schoolSlug } = req.body || {};
 

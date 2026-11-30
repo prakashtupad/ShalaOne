@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Sparkles, Flag, X, ArrowRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 
 const CATEGORY_STYLE = {
   Public_Festival: 'bg-indigo-100 text-indigo-800 border-indigo-200',
@@ -25,6 +26,7 @@ function formatShortDate(dateStr) {
 
 export default function UpcomingHolidaysSection() {
   const { language, t } = useLanguage();
+  const { slug } = useTenant();
   const isKn = language === 'kn';
 
   const [upcoming, setUpcoming] = useState([]);
@@ -36,7 +38,8 @@ export default function UpcomingHolidaysSection() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/holidays?upcoming=true&limit=6')
+    const headers = slug ? { 'x-school-slug': slug } : {};
+    fetch('/api/v1/holidays?upcoming=true&limit=6', { headers, cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (active && data.success && Array.isArray(data.holidays)) {
@@ -50,7 +53,7 @@ export default function UpcomingHolidaysSection() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [slug]);
 
   useEffect(() => {
     if (!modalOpen) return;

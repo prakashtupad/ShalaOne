@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Phone, Mail, Bell, Zap } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
+import { useTenant } from '../context/TenantContext';
 
 function scrollToSection(sectionId) {
   const el = document.getElementById(sectionId);
@@ -13,6 +14,14 @@ function scrollToSection(sectionId) {
 export default function TopAnnouncementTicker({
   publicCelebrants: propCelebrants = null,
 }) {
+  const { slug, school } = useTenant();
+  const isKes = !slug || slug === 'kes-khanatti';
+  const phoneDisplay = school?.phone || SCHOOL_INFO.phoneDisplay;
+  const phoneDigits = String(phoneDisplay).replace(/[^0-9+]/g, '');
+  const phoneHref = phoneDigits ? `tel:${phoneDigits}` : SCHOOL_INFO.phoneHref;
+  const email = school?.email || SCHOOL_INFO.email;
+  const announcementText = school?.cmsContent?.announcementText || 'Admissions Open 2026–27';
+
   const [index, setIndex] = useState(0);
   const [celebrants, setCelebrants] = useState(
     propCelebrants || { students: [], staff: [] }
@@ -26,7 +35,8 @@ export default function TopAnnouncementTicker({
     }
 
     let active = true;
-    fetch('/api/v1/content/today-birthdays')
+    const headers = slug ? { 'x-school-slug': slug } : {};
+    fetch('/api/v1/content/today-birthdays', { headers, cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (!active || !data || data.success === false) return;
@@ -49,7 +59,7 @@ export default function TopAnnouncementTicker({
     return () => {
       active = false;
     };
-  }, [propCelebrants]);
+  }, [propCelebrants, slug]);
 
   const slides = [
     {
@@ -65,7 +75,7 @@ export default function TopAnnouncementTicker({
           title="Open Admission Enquiry Form"
         >
           <Zap className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#F59E0B] flex-shrink-0" />
-          <span className="truncate">Admission open 2027-28</span>
+          <span className="truncate">{announcementText}</span>
         </a>
       ),
     },
@@ -118,21 +128,21 @@ export default function TopAnnouncementTicker({
         {/* Left: Phone (+ Email on lg+) */}
         <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
           <a
-            href={SCHOOL_INFO.phoneHref}
+            href={phoneHref}
             className="inline-flex items-center gap-1 text-slate-200 hover:text-white transition font-medium text-[10px] sm:text-xs whitespace-nowrap"
             title="Call School Admissions Desk"
           >
             <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-300 flex-shrink-0" />
-            <span>{SCHOOL_INFO.phoneDisplay}</span>
+            <span>{phoneDisplay}</span>
           </a>
 
           <a
-            href={`mailto:${SCHOOL_INFO.email}`}
+            href={`mailto:${email}`}
             className="hidden lg:inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition text-xs whitespace-nowrap"
             title="Email School Office"
           >
             <Mail className="w-3.5 h-3.5 text-brand-gold flex-shrink-0" />
-            <span className="text-brand-goldSoft font-mono">{SCHOOL_INFO.email}</span>
+            <span className="text-brand-goldSoft font-mono">{email}</span>
           </a>
         </div>
 
@@ -143,33 +153,37 @@ export default function TopAnnouncementTicker({
 
         {/* Right: Compact Instagram, Facebook & Notices Bell Icons */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 flex-shrink-0">
-          <a
-            href={SCHOOL_INFO.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Instagram"
-            title="Follow Khanatti Education Society on Instagram"
-            className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white hover:opacity-90 transition"
-          >
-            <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
-              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
-            </svg>
-          </a>
+          {isKes && (
+            <>
+              <a
+                href={SCHOOL_INFO.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                title="Follow Khanatti Education Society on Instagram"
+                className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 flex items-center justify-center text-white hover:opacity-90 transition"
+              >
+                <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                </svg>
+              </a>
 
-          <a
-            href={SCHOOL_INFO.facebookUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Facebook"
-            title="Visit Khanatti Education Society on Facebook"
-            className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#1877F2] flex items-center justify-center text-white hover:opacity-90 transition"
-          >
-            <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V5c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H7.5v3h2.8v8h3.2z" />
-            </svg>
-          </a>
+              <a
+                href={SCHOOL_INFO.facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                title="Visit Khanatti Education Society on Facebook"
+                className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#1877F2] flex items-center justify-center text-white hover:opacity-90 transition"
+              >
+                <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.6V5c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H7.5v3h2.8v8h3.2z" />
+                </svg>
+              </a>
+            </>
+          )}
 
           <a
             href="#news"

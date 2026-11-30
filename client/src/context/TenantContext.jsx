@@ -1,22 +1,30 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
+import { readTenantCache, writeTenantCache } from '../utils/tenantCache';
 
 const TenantContext = createContext(null);
 
 // Install a lightweight same-origin fetch interceptor so all /api/v1/* calls
-// automatically carry the active tenant slug in `x-school-slug`.
+// automatically carry the active tenant slug in `x-school-slug` and never
+// serve stale cross-school browser-cached responses.
 if (typeof window !== 'undefined' && !window.__SHALAONE_FETCH_PATCHED__) {
   window.__SHALAONE_FETCH_PATCHED__ = true;
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input, init = {}) => {
     const url = typeof input === 'string' ? input : input?.url || '';
-    const activeSlug = window.__SHALAONE_ACTIVE_SLUG__;
-    if (activeSlug && url.startsWith('/api/')) {
+    if (url.startsWith('/api/')) {
+      const pathMatch = window.location.pathname.match(/^\/s\/([^/?#]+)/);
+      const activeSlug = (pathMatch && decodeURIComponent(pathMatch[1])) || window.__SHALAONE_ACTIVE_SLUG__;
       const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
-      if (!headers.has('x-school-slug')) {
+      if (activeSlug && !headers.has('x-school-slug')) {
         headers.set('x-school-slug', activeSlug);
       }
-      return originalFetch(input, { ...init, headers });
+      const method = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+      const nextInit = { ...init, headers };
+      if (method === 'GET' && !nextInit.cache) {
+        nextInit.cache = 'no-store';
+      }
+      return originalFetch(input, nextInit);
     }
     return originalFetch(input, init);
   };
@@ -125,15 +133,34 @@ export function TenantProvider({ children, overrideSlug }) {
   const params = useParams();
   const slug = overrideSlug || params.schoolSlug || params.slug || 'kes-khanatti';
 
-  const [school, setSchool] = useState(() => ({
-    ...DEFAULT_TENANT_FALLBACK,
-    slug,
-  }));
-  const [loading, setLoading] = useState(true);
+  // Synchronously set active slug BEFORE child components mount & fire useEffect fetches
+  if (typeof window !== 'undefined') {
+    window.__SHALAONE_ACTIVE_SLUG__ = slug;
+  }
+
+  const [school, setSchool] = useState(() => {
+    const cached = readTenantCache(slug, 'tenant');
+    if (cached && cached.slug === slug) {
+      applyTenantTheme(cached.theme);
+      return cached;
+    }
+    return {
+      ...DEFAULT_TENANT_FALLBACK,
+      slug,
+    };
+  });
+  const [loading, setLoading] = useState(() => !readTenantCache(slug, 'tenant'));
   const [error, setError] = useState('');
 
   const fetchTenant = useCallback(async () => {
-    setLoading(true);
+    const cached = readTenantCache(slug, 'tenant');
+    if (cached && cached.slug === slug) {
+      setSchool(cached);
+      applyTenantTheme(cached.theme);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError('');
     try {
       const res = await fetch(`/api/public/s/${encodeURIComponent(slug)}`);
@@ -142,6 +169,7 @@ export function TenantProvider({ children, overrideSlug }) {
         throw new Error(json.message || 'School portal not found.');
       }
       setSchool(json.data);
+      writeTenantCache(slug, 'tenant', json.data);
       applyTenantTheme(json.data.theme);
       try {
         localStorage.setItem('shalaone_last_school', slug);

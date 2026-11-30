@@ -62,41 +62,23 @@ export default function Footer() {
               {t('footer.quickLinks')}
             </h5>
             <ul className="space-y-1.5">
-              <li>
-                <a href="#home" className="hover:text-brand-gold transition">
-                  {t('nav.home')}
-                </a>
-              </li>
-              <li>
-                <a href="#about" className="hover:text-brand-gold transition">
-                  {t('nav.about')}
-                </a>
-              </li>
-              <li>
-                <a href="#leadership" className="hover:text-brand-gold transition">
-                  {t('nav.leadership')}
-                </a>
-              </li>
-              <li>
-                <a href="#admissions" className="hover:text-brand-gold transition">
-                  {t('nav.admissions')}
-                </a>
-              </li>
-              <li>
-                <a href="#campus-life" className="hover:text-brand-gold transition">
-                  {t('nav.campusLife')}
-                </a>
-              </li>
-              <li>
-                <a href="#news" className="hover:text-brand-gold transition">
-                  {t('nav.news')}
-                </a>
-              </li>
-              <li>
-                <a href="#contact" className="hover:text-brand-gold transition">
-                  {t('nav.contact')}
-                </a>
-              </li>
+              {[
+                { id: 'home', href: '#home', label: t('nav.home') },
+                { id: 'about', href: '#about', label: t('nav.about') },
+                { id: 'leadership', href: '#leadership', label: t('nav.leadership') },
+                { id: 'admissions', href: '#admissions', label: t('nav.admissions') },
+                { id: 'campusLife', href: '#campus-life', label: t('nav.campusLife') },
+                { id: 'news', href: '#news', label: t('nav.news') },
+                { id: 'contact', href: '#contact', label: t('nav.contact') },
+              ]
+                .filter((item) => (school?.cmsContent?.headerTabs || {})[item.id] !== false)
+                .map((item) => (
+                  <li key={item.id}>
+                    <a href={item.href} className="hover:text-brand-gold transition">
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
               <li className="pt-1">
                 <Link
                   to={portalLoginTo}

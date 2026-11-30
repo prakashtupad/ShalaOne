@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Award, Quote } from 'lucide-react';
 import { LEADERSHIP_DATA } from '../data/leadershipData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
+import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
 
 function mapCmsItemToLeader(item, index) {
   const paragraphs = String(item.description || '')
@@ -45,29 +47,53 @@ function getDefaultKnKey(role = '') {
 
 export default function OurLeadership({ isPortalView = false }) {
   const { language, t } = useLanguage();
-  const [leaders, setLeaders] = useState(LEADERSHIP_DATA);
+  const { slug } = useTenant();
+  const isKes = !slug || slug === 'kes-khanatti';
+  const [leaders, setLeaders] = useState(() => {
+    const cached = readTenantCache(slug, 'leadership');
+    return Array.isArray(cached) && cached.length > 0 ? cached : [];
+  });
   const [selectedRole, setSelectedRole] = useState('All');
   const sectionRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
-    fetch('/api/v1/content?section=leadership')
+    let networkResolved = false;
+    const syncCached = readTenantCache(slug, 'leadership');
+    if (Array.isArray(syncCached) && syncCached.length > 0) {
+      setLeaders(syncCached);
+    } else {
+      setLeaders([]);
+      readTenantCacheAsync(slug, 'leadership').then((idbCached) => {
+        if (isMounted && !networkResolved && Array.isArray(idbCached) && idbCached.length > 0) {
+          setLeaders(idbCached);
+        }
+      });
+    }
+    const headers = slug ? { 'x-school-slug': slug } : {};
+    fetch('/api/v1/content?section=leadership', { headers, cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         if (!isMounted) return;
         const rawItems = data?.data || data?.items || [];
         if (Array.isArray(rawItems) && rawItems.length > 0) {
-          setLeaders(rawItems.map(mapCmsItemToLeader));
+          networkResolved = true;
+          const mapped = rawItems.map(mapCmsItemToLeader);
+          setLeaders(mapped);
+          writeTenantCache(slug, 'leadership', mapped);
+        } else if (isKes) {
+          networkResolved = true;
+          setLeaders(LEADERSHIP_DATA);
         }
       })
       .catch(() => {
-        // Keep static LEADERSHIP_DATA fallback if offline
+        if (isMounted && isKes) setLeaders(LEADERSHIP_DATA);
       });
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [slug, isKes]);
 
   const roleFilters = useMemo(() => {
     const uniqueRoles = Array.from(

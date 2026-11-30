@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const SiteContent = require('../models/SiteContent');
 const { getDbStatus } = require('../config/db');
 const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
@@ -7,6 +8,62 @@ const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
 
 const ALLOWED_SECTIONS = ['hero_carousel', 'about_us', 'campus_life', 'leadership'];
 const seededSchools = new Set();
+
+const ALLOWED_UPDATE_FIELDS = [
+  'section',
+  'title',
+  'titleKn',
+  'subtitle',
+  'subtitleKn',
+  'description',
+  'descriptionKn',
+  'secondaryDescription',
+  'imageUrl',
+  'caption',
+  'primaryButtonText',
+  'primaryButtonTextKn',
+  'primaryButtonLink',
+  'secondaryButtonText',
+  'secondaryButtonTextKn',
+  'secondaryButtonLink',
+  'pillar1Title',
+  'pillar1Description',
+  'pillar2Title',
+  'pillar2Description',
+  'governanceTitle',
+  'governanceSubtitle',
+  'displayOrder',
+  'isActive',
+];
+
+function sanitizeSafeLink(value, fallback = '') {
+  const str = String(value || '').trim();
+  if (!str) return fallback;
+  if (/^(#|\/|https?:\/\/)/i.test(str)) return str;
+  return fallback;
+}
+
+function sanitizeSafeImageUrl(value) {
+  const str = String(value || '').trim();
+  if (!str) return '';
+  if (/^(\/|https?:\/\/|data:image\/(jpeg|jpg|png|webp|gif);base64,)/i.test(str)) return str;
+  return '';
+}
+
+function hasValidAdminToken(req, schoolId) {
+  try {
+    const auth = req.headers?.authorization || '';
+    if (!auth.startsWith('Bearer ')) return false;
+    const token = auth.split(' ')[1];
+    const secret = process.env.JWT_SECRET || 'kes_jwt_secret_khanatti_2026';
+    const decoded = jwt.verify(token, secret);
+    if (decoded.role === 'super_admin') return true;
+    if (!['admin', 'school_admin'].includes(decoded.role)) return false;
+    return !schoolId || String(decoded.schoolId) === String(schoolId);
+  } catch {
+    return false;
+  }
+}
 
 async function ensureSeededIfEmpty(schoolId) {
   const sidKey = String(schoolId || KES_SCHOOL_ID);
@@ -50,7 +107,8 @@ exports.getSiteContent = async (req, res) => {
       if (section && ALLOWED_SECTIONS.includes(section)) {
         filter.section = section;
       }
-      if (includeInactive !== 'true') {
+      const allowInactive = includeInactive === 'true' && hasValidAdminToken(req, schoolId);
+      if (!allowInactive) {
         filter.isActive = true;
       }
 
@@ -142,6 +200,15 @@ exports.createSiteContent = async (req, res) => {
       });
     }
 
+    const safeImageUrl = sanitizeSafeImageUrl(imageUrl);
+    if (!safeImageUrl) {
+      return res.status(400).json({
+        success: false,
+        error: 'Image URL must be a valid relative path, https:// URL, or uploaded image.',
+        message: 'Image URL must be a valid relative path, https:// URL, or uploaded image.',
+      });
+    }
+
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const payload = {
       schoolId,
@@ -153,12 +220,12 @@ exports.createSiteContent = async (req, res) => {
       description: String(description).trim(),
       descriptionKn: String(descriptionKn || '').trim(),
       secondaryDescription: String(secondaryDescription || '').trim(),
-      imageUrl: String(imageUrl).trim(),
+      imageUrl: safeImageUrl,
       caption: String(caption || '').trim(),
       primaryButtonText: String(primaryButtonText || '').trim(),
-      primaryButtonLink: String(primaryButtonLink || '#enquiry').trim(),
+      primaryButtonLink: sanitizeSafeLink(primaryButtonLink, '#enquiry'),
       secondaryButtonText: String(secondaryButtonText || '').trim(),
-      secondaryButtonLink: String(secondaryButtonLink || '').trim(),
+      secondaryButtonLink: sanitizeSafeLink(secondaryButtonLink, ''),
       pillar1Title: String(pillar1Title || '').trim(),
       pillar1Description: String(pillar1Description || '').trim(),
       pillar2Title: String(pillar2Title || '').trim(),
@@ -214,9 +281,37 @@ exports.updateSiteContent = async (req, res) => {
   try {
     const { id } = req.params;
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
-    const updates = { ...req.body };
-    delete updates.schoolId;
+    const updates = {};
+    for (const key of ALLOWED_UPDATE_FIELDS) {
+      if (req.body && req.body[key] !== undefined) {
+        updates[key] = req.body[key];
+      }
+    }
 
+    if (updates.section !== undefined && !ALLOWED_SECTIONS.includes(updates.section)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid CMS section.',
+        message: 'Invalid CMS section.',
+      });
+    }
+    if (updates.imageUrl !== undefined) {
+      const safeImg = sanitizeSafeImageUrl(updates.imageUrl);
+      if (!safeImg) {
+        return res.status(400).json({
+          success: false,
+          error: 'Image URL must be a valid relative path, https:// URL, or uploaded image.',
+          message: 'Image URL must be a valid relative path, https:// URL, or uploaded image.',
+        });
+      }
+      updates.imageUrl = safeImg;
+    }
+    if (updates.primaryButtonLink !== undefined) {
+      updates.primaryButtonLink = sanitizeSafeLink(updates.primaryButtonLink, '#enquiry');
+    }
+    if (updates.secondaryButtonLink !== undefined) {
+      updates.secondaryButtonLink = sanitizeSafeLink(updates.secondaryButtonLink, '');
+    }
     if (updates.displayOrder !== undefined) {
       updates.displayOrder = Number(updates.displayOrder) || 0;
     }

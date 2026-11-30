@@ -58,6 +58,16 @@ exports.protect = async (req, res, next) => {
       });
     }
 
+    // Strict cross-tenant enforcement on every protected route (prevents x-school-slug spoofing)
+    if (req.schoolId && currentUser.role !== 'super_admin') {
+      if (!currentUser.schoolId || String(currentUser.schoolId) !== String(req.schoolId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: Cross-school access prohibited.',
+        });
+      }
+    }
+
     req.user = currentUser;
     next();
   } catch (error) {
@@ -92,6 +102,12 @@ exports.protectStaffOrParent = async (req, res, next) => {
 
     // Parent Portal JWT (issued by POST /api/v1/student-portal/login or /api/public/s/:slug/student-portal/login)
     if (decoded.role === 'parent') {
+      if (req.schoolId && decoded.schoolId && String(decoded.schoolId) !== String(req.schoolId)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Access denied: Cross-school access prohibited.',
+        });
+      }
       req.user = {
         role: 'parent',
         schoolId: decoded.schoolId || null,

@@ -76,6 +76,35 @@ router.put(
 
       const dbStatus = getDbStatus();
       if (dbStatus.isConnected) {
+        // Safely merge nested objects (cmsContent, theme, branding, siteSettings) so partial updates
+        // like toggling headerTabs never overwrite sibling fields.
+        const existingSchool = await School.findById(req.schoolId).lean();
+        if (!existingSchool) {
+          return res.status(404).json({ success: false, message: 'School not found.' });
+        }
+        if (updates.cmsContent && typeof updates.cmsContent === 'object') {
+          updates.cmsContent = {
+            ...(existingSchool.cmsContent || {}),
+            ...updates.cmsContent,
+            headerTabs: {
+              ...(existingSchool.cmsContent?.headerTabs || {}),
+              ...(updates.cmsContent.headerTabs || {}),
+            },
+          };
+        }
+        if (updates.theme && typeof updates.theme === 'object') {
+          updates.theme = { ...(existingSchool.theme || {}), ...updates.theme };
+        }
+        if (updates.branding && typeof updates.branding === 'object') {
+          updates.branding = { ...(existingSchool.branding || {}), ...updates.branding };
+        }
+        if (updates.siteSettings && typeof updates.siteSettings === 'object') {
+          updates.siteSettings = {
+            ...(existingSchool.siteSettings || {}),
+            ...updates.siteSettings,
+          };
+        }
+
         const updatedSchool = await School.findByIdAndUpdate(
           req.schoolId,
           { $set: updates },

@@ -43,6 +43,14 @@ const isSectionApplicable = (sec) => {
   return normalized !== 'N/A' && normalized !== 'NOT APPLICABLE' && normalized !== 'NONE';
 };
 
+const getTodayDateString = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
 export default function TeacherClassDesk() {
   const { user, token } = useAuth();
 
@@ -52,7 +60,7 @@ export default function TeacherClassDesk() {
   const [subject, setSubject] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [dueDate, setDueDate] = useState('');
+  const [dueDate, setDueDate] = useState(getTodayDateString);
 
   const [homeworkList, setHomeworkList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +109,7 @@ export default function TeacherClassDesk() {
     setSubject('');
     setTitle('');
     setDescription('');
-    setDueDate('');
+    setDueDate(getTodayDateString());
   };
 
   const handleStartEditHomework = (item) => {

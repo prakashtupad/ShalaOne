@@ -1,10 +1,13 @@
 import React from 'react';
+import { useTenant } from '../context/TenantContext';
 
 export default function BirthdayCelebrationCard({
   celebrants = [],
   staffCelebrants = [],
   customWish = 'Wishing you joy, good health, and academic excellence! 🎂✨',
 }) {
+  const { school } = useTenant();
+  const schoolName = school?.name || 'Shri Siddharoodha English Medium School';
   const totalCelebrants = (celebrants?.length || 0) + (staffCelebrants?.length || 0);
 
   if (totalCelebrants === 0) {
@@ -18,13 +21,13 @@ export default function BirthdayCelebrationCard({
             &ldquo;Education is the most powerful weapon which you can use to change the world.&rdquo;
           </h4>
           <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-            Every child at Shri Siddharoodha English Medium School is nurtured to excel in moral
+            Every child at {schoolName} is nurtured to excel in moral
             character, leadership, and knowledge. Student &amp; faculty birthdays are celebrated
             right here on their special day!
           </p>
         </div>
         <div className="mt-4 pt-3 border-t border-amber-200/60 text-[11px] font-semibold text-slate-500 flex items-center justify-between">
-          <span>🌱 Daily Campus Inspiration • KES Khanatti</span>
+          <span>🌱 Daily Campus Inspiration • {schoolName}</span>
           <span>🎂</span>
         </div>
       </div>

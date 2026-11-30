@@ -7,13 +7,13 @@ import { useTenant } from '../context/TenantContext';
 import LanguageToggle from './LanguageToggle';
 
 const NAV_ITEMS = [
-  { key: 'nav.home', href: '#home', isPrimary: true },
-  { key: 'nav.about', href: '#about' },
-  { key: 'nav.leadership', href: '#leadership' },
-  { key: 'nav.admissions', href: '#admissions' },
-  { key: 'nav.campusLife', href: '#campus-life' },
-  { key: 'nav.news', href: '#news' },
-  { key: 'nav.contact', href: '#contact' },
+  { id: 'home', key: 'nav.home', href: '#home', isPrimary: true },
+  { id: 'about', key: 'nav.about', href: '#about' },
+  { id: 'leadership', key: 'nav.leadership', href: '#leadership' },
+  { id: 'admissions', key: 'nav.admissions', href: '#admissions' },
+  { id: 'campusLife', key: 'nav.campusLife', href: '#campus-life' },
+  { id: 'news', key: 'nav.news', href: '#news' },
+  { id: 'contact', key: 'nav.contact', href: '#contact' },
 ];
 
 export default function Header() {
@@ -25,6 +25,9 @@ export default function Header() {
     ? `/s/${slug}/portal/login`
     : '/portal/login';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const headerTabs = school?.cmsContent?.headerTabs || {};
+  const visibleNavItems = NAV_ITEMS.filter((item) => headerTabs[item.id] !== false);
 
   const handleToggleMenu = () => {
     setMobileMenuOpen((prev) => !prev);
@@ -89,7 +92,7 @@ export default function Header() {
           className="hidden xl:flex items-center gap-3.5 2xl:gap-5 text-[13px] 2xl:text-sm font-medium text-slate-700 flex-shrink-0"
           aria-label="Main Navigation"
         >
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -207,7 +210,7 @@ export default function Header() {
             className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-sm sm:text-base font-medium text-slate-700"
             aria-label="Mobile Navigation"
           >
-            {NAV_ITEMS.map((item) => (
+            {visibleNavItems.map((item) => (
               <a
                 key={item.href}
                 href={item.href}

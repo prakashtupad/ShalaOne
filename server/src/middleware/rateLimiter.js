@@ -12,4 +12,15 @@ const enquiryRateLimiter = rateLimit({
   },
 });
 
-module.exports = { enquiryRateLimiter };
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 25, // 25 login attempts per 15 minutes per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many login attempts. Please wait 15 minutes and try again.',
+  },
+});
+
+module.exports = { enquiryRateLimiter, loginRateLimiter };

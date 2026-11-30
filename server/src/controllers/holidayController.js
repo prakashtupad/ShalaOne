@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const SchoolHoliday = require('../models/SchoolHoliday');
 const { getDbStatus } = require('../config/db');
+const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const {
   seedDefaultHolidays,
@@ -38,16 +39,24 @@ exports.getHolidays = async (req, res) => {
     const todayStr = getTodayIstStr();
 
     if (dbStatus.isConnected) {
-      const query = { isActive: true };
+      const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
+      const baseFilters = { isActive: true };
       if (year && year !== 'All' && !Number.isNaN(Number(year))) {
-        query.year = Number(year);
+        baseFilters.year = Number(year);
       }
       if (category && category !== 'All') {
-        query.category = category;
+        baseFilters.category = category;
       }
       if (upcoming === 'true' || upcoming === '1') {
-        query.endDate = { $gte: todayStr };
+        baseFilters.endDate = { $gte: todayStr };
       }
+
+      // Check if this school has its own holiday records; otherwise fall back to default Karnataka holidays
+      const schoolHasOwn = await SchoolHoliday.exists({ schoolId });
+      const query = {
+        ...baseFilters,
+        schoolId: schoolHasOwn ? schoolId : KES_SCHOOL_ID,
+      };
 
       let cursor = SchoolHoliday.find(query).sort({ startDate: 1, category: 1 });
       if (limit && !Number.isNaN(Number(limit)) && Number(limit) > 0) {
@@ -169,7 +178,9 @@ exports.createHoliday = async (req, res) => {
     const month = Number(cleanStart.slice(5, 7));
     const academicYear = month >= 6 ? `${year}-${year + 1}` : `${year - 1}-${year}`;
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const docData = {
+      schoolId,
       title: String(title).trim(),
       titleKn: String(titleKn || '').trim(),
       startDate: cleanStart,
@@ -230,7 +241,9 @@ exports.createHoliday = async (req, res) => {
 exports.updateHoliday = async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const payload = { ...(req.body || {}) };
+    delete payload.schoolId;
 
     if (payload.startDate) {
       payload.startDate = String(payload.startDate).trim();
@@ -251,10 +264,14 @@ exports.updateHoliday = async (req, res) => {
 
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
-      const updated = await SchoolHoliday.findByIdAndUpdate(id, payload, {
-        new: true,
-        runValidators: true,
-      }).lean();
+      const updated = await SchoolHoliday.findOneAndUpdate(
+        { _id: id, schoolId },
+        payload,
+        {
+          new: true,
+          runValidators: true,
+        }
+      ).lean();
 
       if (!updated) {
         return res.status(404).json({
@@ -302,10 +319,11 @@ exports.updateHoliday = async (req, res) => {
 exports.deleteHoliday = async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      const deleted = await SchoolHoliday.findByIdAndDelete(id).lean();
+      const deleted = await SchoolHoliday.findOneAndDelete({ _id: id, schoolId }).lean();
       if (!deleted) {
         return res.status(404).json({
           success: false,

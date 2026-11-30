@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
+import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
 
 const DEFAULT_ABOUT_CONTENT = {
   subtitle: 'Welcome to Our School',
@@ -24,25 +26,75 @@ const DEFAULT_ABOUT_CONTENT = {
 
 export default function AboutSection() {
   const { language, t, tContent } = useLanguage();
-  const [about, setAbout] = useState(DEFAULT_ABOUT_CONTENT);
+  const { slug } = useTenant();
+  const isKes = !slug || slug === 'kes-khanatti';
+  const [about, setAbout] = useState(() => {
+    const cached = readTenantCache(slug, 'about_us');
+    return cached && cached.title ? cached : null;
+  });
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/content?section=about_us')
+    let networkResolved = false;
+    const syncCached = readTenantCache(slug, 'about_us');
+    if (syncCached && syncCached.title) {
+      setAbout(syncCached);
+    } else {
+      setAbout(null);
+      readTenantCacheAsync(slug, 'about_us').then((idbCached) => {
+        if (active && !networkResolved && idbCached && idbCached.title) {
+          setAbout(idbCached);
+        }
+      });
+    }
+    const headers = slug ? { 'x-school-slug': slug } : {};
+    fetch('/api/v1/content?section=about_us', { headers, cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
         const items = data.data || data.items || [];
         if (active && data && data.success !== false && items.length > 0) {
-          setAbout({ ...DEFAULT_ABOUT_CONTENT, ...items[0] });
+          networkResolved = true;
+          const merged = { ...DEFAULT_ABOUT_CONTENT, ...items[0] };
+          setAbout(merged);
+          writeTenantCache(slug, 'about_us', merged);
+        } else if (active && isKes) {
+          networkResolved = true;
+          setAbout(DEFAULT_ABOUT_CONTENT);
         }
       })
       .catch(() => {
-        // Keep DEFAULT_ABOUT_CONTENT fallback if offline
+        if (active && isKes) setAbout(DEFAULT_ABOUT_CONTENT);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [slug, isKes]);
+
+  if (!about) {
+    return (
+      <section id="about" className="py-12 sm:py-16 bg-white border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-1.5 text-brand-gold font-semibold text-xs tracking-wider uppercase">
+              <span className="w-2 h-2 rounded-full bg-brand-gold" />
+              WELCOME TO OUR SCHOOL
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold font-serif text-brand-navy leading-tight">
+              About Our Institution
+            </h2>
+            <div className="space-y-2.5">
+              <div className="h-4 w-full rounded bg-slate-100 animate-pulse" />
+              <div className="h-4 w-11/12 rounded bg-slate-100 animate-pulse" />
+              <div className="h-4 w-4/5 rounded bg-slate-100 animate-pulse" />
+            </div>
+          </div>
+          <div className="lg:col-span-5">
+            <div className="w-full aspect-[4/3] rounded-xl bg-slate-100 border border-slate-200 animate-pulse" />
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section id="about" className="py-12 sm:py-16 bg-white border-b border-slate-200">

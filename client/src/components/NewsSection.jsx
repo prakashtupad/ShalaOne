@@ -3,6 +3,7 @@ import { Bell, BookOpen, Calendar, Megaphone, Pin } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { fetchSchoolNotices } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All Notices' },
@@ -87,6 +88,7 @@ function getTargetText(item) {
 
 export default function NewsSection() {
   const { tContent } = useLanguage();
+  const { slug } = useTenant();
   const [notices, setNotices] = useState(FALLBACK_NOTICES);
   const [activeFilter, setActiveFilter] = useState('all');
 
@@ -100,6 +102,8 @@ export default function NewsSection() {
           );
           if (hasCustomDbNotices) {
             setNotices(res.data);
+          } else {
+            setNotices(FALLBACK_NOTICES);
           }
         }
       })
@@ -109,7 +113,7 @@ export default function NewsSection() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [slug]);
 
   const filteredNotices = useMemo(() => {
     if (activeFilter === 'all') return notices;
