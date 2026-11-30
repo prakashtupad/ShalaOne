@@ -31,6 +31,33 @@ function slugify(value) {
     .replace(/^-+|-+$/g, '');
 }
 
+const HEX_COLOR_RE = /^#([A-Fa-f0-9]{6})$/;
+const ALLOWED_HEADER_STYLES = ['solid', 'gradient', 'clean-white'];
+
+function sanitizeTheme(rawTheme = {}, fallback = {}) {
+  const src = rawTheme && typeof rawTheme === 'object' ? rawTheme : {};
+  const fb = fallback && typeof fallback === 'object' ? fallback : {};
+  const pickHex = (val, def) => {
+    const str = String(val || '').trim();
+    return HEX_COLOR_RE.test(str) ? str.toUpperCase() : def;
+  };
+  return {
+    presetKey: String(src.presetKey || fb.presetKey || 'shalaone-classic').trim(),
+    primaryColor: pickHex(src.primaryColor, pickHex(fb.primaryColor, '#1A365D')),
+    accentColor: pickHex(src.accentColor, pickHex(fb.accentColor, '#D97706')),
+    surfaceTint: pickHex(src.surfaceTint, pickHex(fb.surfaceTint, '#F8FAFC')),
+    headerStyle: ALLOWED_HEADER_STYLES.includes(src.headerStyle)
+      ? src.headerStyle
+      : ALLOWED_HEADER_STYLES.includes(fb.headerStyle)
+        ? fb.headerStyle
+        : 'solid',
+    allowSchoolAdminThemeEdit:
+      typeof src.allowSchoolAdminThemeEdit === 'boolean'
+        ? src.allowSchoolAdminThemeEdit
+        : Boolean(fb.allowSchoolAdminThemeEdit),
+  };
+}
+
 /**
  * GET /api/super-admin/schools
  * Lists all onboarded schools with student, staff, and enquiry counts.
@@ -196,10 +223,10 @@ router.post('/schools', async (req, res) => {
       email: String(email || normalizedAdminEmail).trim().toLowerCase(),
       status: ['active', 'suspended', 'trial'].includes(status) ? status : 'active',
       plan: ['starter', 'pro', 'enterprise'].includes(plan) ? plan : 'pro',
-      theme: {
-        primaryColor: primaryColor || '#1A365D',
-        accentColor: accentColor || '#D97706',
-      },
+      theme: sanitizeTheme(
+        req.body?.theme || { primaryColor, accentColor },
+        { primaryColor: '#1A365D', accentColor: '#D97706' }
+      ),
       branding: {
         logoUrl: logoUrl || '/images/logo.jpg',
         sealUrl: logoUrl || '/images/logo.jpg',
@@ -356,6 +383,108 @@ router.post('/schools', async (req, res) => {
     return res.status(500).json({
       success: false,
       message: error.message || 'Failed to onboard new school.',
+    });
+  }
+});
+
+/**
+ * PUT /api/super-admin/schools/:id
+ * Updates an existing school's profile, branding, and multi-tenant theme.
+ */
+router.put('/schools/:id', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const dbStatus = getDbStatus();
+
+    const buildUpdates = (existing = {}) => {
+      const updates = {};
+      const strFields = [
+        'name',
+        'nameKn',
+        'societyName',
+        'regNo',
+        'estdYear',
+        'tagline',
+        'taglineKn',
+        'district',
+        'address',
+        'phone',
+        'email',
+      ];
+      for (const f of strFields) {
+        if (body[f] !== undefined) {
+          updates[f] = String(body[f]).trim();
+        }
+      }
+      if (body.whatsappNumber !== undefined) {
+        const digits = String(body.whatsappNumber).replace(/\D/g, '');
+        updates.whatsappNumber = digits.length === 10 ? `91${digits}` : digits;
+      }
+      if (body.plan && ['starter', 'pro', 'enterprise'].includes(body.plan)) {
+        updates.plan = body.plan;
+      }
+      if (body.status && ['active', 'suspended', 'trial'].includes(body.status)) {
+        updates.status = body.status;
+      }
+      if (body.theme || body.primaryColor || body.accentColor) {
+        const incomingTheme = body.theme || {
+          primaryColor: body.primaryColor,
+          accentColor: body.accentColor,
+        };
+        updates.theme = sanitizeTheme(incomingTheme, existing.theme || {});
+      }
+      if (body.branding && typeof body.branding === 'object') {
+        updates.branding = { ...(existing.branding || {}), ...body.branding };
+      } else if (body.logoUrl) {
+        updates.branding = {
+          ...(existing.branding || {}),
+          logoUrl: String(body.logoUrl).trim(),
+        };
+      }
+      return updates;
+    };
+
+    if (dbStatus.isConnected) {
+      const existing = await School.findById(req.params.id).lean();
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'School not found.' });
+      }
+      const updates = buildUpdates(existing);
+      const updated = await School.findByIdAndUpdate(
+        req.params.id,
+        { $set: updates },
+        { new: true, runValidators: true }
+      ).lean();
+
+      return res.status(200).json({
+        success: true,
+        message: `Updated "${updated.name}" settings & brand theme.`,
+        data: updated,
+      });
+    }
+
+    const idx = (memoryStore.schools || []).findIndex(
+      (s) => String(s._id) === String(req.params.id)
+    );
+    if (idx === -1) {
+      return res.status(404).json({ success: false, message: 'School not found.' });
+    }
+    const updates = buildUpdates(memoryStore.schools[idx]);
+    memoryStore.schools[idx] = {
+      ...memoryStore.schools[idx],
+      ...updates,
+      updatedAt: new Date(),
+    };
+    return res.status(200).json({
+      success: true,
+      message: `Updated "${memoryStore.schools[idx].name}" settings & brand theme.`,
+      data: memoryStore.schools[idx],
+    });
+  } catch (error) {
+    console.error('[SuperAdmin PUT /schools/:id Error]', error);
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Failed to update school.',
     });
   }
 });

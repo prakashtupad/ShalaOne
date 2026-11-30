@@ -35,6 +35,67 @@ router.use((req, res, next) => {
 });
 
 /**
+ * PUT /api/s/:slug/erp/settings/theme
+ * Allows school_admin to update theme ONLY if Super Admin enabled allowSchoolAdminThemeEdit.
+ */
+router.put(
+  '/settings/theme',
+  restrictTo('school_admin', 'admin', 'super_admin'),
+  async (req, res) => {
+    try {
+      const dbStatus = getDbStatus();
+      const schoolDoc = dbStatus.isConnected
+        ? await School.findById(req.schoolId).lean()
+        : (memoryStore.schools || []).find((s) => String(s._id) === String(req.schoolId));
+
+      if (!schoolDoc) {
+        return res.status(404).json({ success: false, message: 'School not found.' });
+      }
+
+      if (
+        req.user.role !== 'super_admin' &&
+        !schoolDoc.theme?.allowSchoolAdminThemeEdit
+      ) {
+        return res.status(403).json({
+          success: false,
+          message: 'Theme customization is managed by ShalaOne Super Admin.',
+        });
+      }
+
+      const HEX_RE = /^#([A-Fa-f0-9]{6})$/;
+      const src = req.body?.theme || req.body || {};
+      const nextTheme = {
+        ...(schoolDoc.theme || {}),
+        ...(src.presetKey ? { presetKey: String(src.presetKey).trim() } : {}),
+        ...(HEX_RE.test(src.primaryColor) ? { primaryColor: src.primaryColor.toUpperCase() } : {}),
+        ...(HEX_RE.test(src.accentColor) ? { accentColor: src.accentColor.toUpperCase() } : {}),
+        ...(HEX_RE.test(src.surfaceTint) ? { surfaceTint: src.surfaceTint.toUpperCase() } : {}),
+        ...(['solid', 'gradient', 'clean-white'].includes(src.headerStyle)
+          ? { headerStyle: src.headerStyle }
+          : {}),
+      };
+
+      if (dbStatus.isConnected) {
+        const updated = await School.findByIdAndUpdate(
+          req.schoolId,
+          { $set: { theme: nextTheme } },
+          { new: true, runValidators: true }
+        ).lean();
+        return res.status(200).json({ success: true, data: updated });
+      }
+
+      schoolDoc.theme = nextTheme;
+      return res.status(200).json({ success: true, data: schoolDoc });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        message: error.message || 'Failed to update theme.',
+      });
+    }
+  }
+);
+
+/**
  * PUT /api/s/:slug/erp/cms
  * Self-Service School CMS Editor for School Admins (updates theme, branding, seal, and CMS content).
  */

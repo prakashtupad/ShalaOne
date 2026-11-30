@@ -94,10 +94,37 @@ const SchoolSchema = new mongoose.Schema(
       default: 'pro',
     },
 
-    // Dynamic CSS Theme Variables
+    // Dynamic CSS Theme Variables (Multi-Tenant Brand Theme Engine)
     theme: {
-      primaryColor: { type: String, default: '#1A365D' },
-      accentColor: { type: String, default: '#D97706' },
+      presetKey: {
+        type: String,
+        default: 'shalaone-classic',
+        trim: true,
+      },
+      primaryColor: {
+        type: String,
+        default: '#1A365D',
+        match: [/^#([A-Fa-f0-9]{6})$/, 'primaryColor must be a 6-digit hex color'],
+      },
+      accentColor: {
+        type: String,
+        default: '#D97706',
+        match: [/^#([A-Fa-f0-9]{6})$/, 'accentColor must be a 6-digit hex color'],
+      },
+      surfaceTint: {
+        type: String,
+        default: '#F8FAFC',
+        match: [/^#([A-Fa-f0-9]{6})$/, 'surfaceTint must be a 6-digit hex color'],
+      },
+      headerStyle: {
+        type: String,
+        enum: ['solid', 'gradient', 'clean-white'],
+        default: 'solid',
+      },
+      allowSchoolAdminThemeEdit: {
+        type: Boolean,
+        default: false,
+      },
     },
 
     // Official Branding, Seal & Digital Signature

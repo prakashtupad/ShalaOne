@@ -422,10 +422,20 @@ export default function ShalaOneChatWidget() {
           aria-label="ShalaOne AI Assistant"
           className="mb-3 w-[calc(100vw-2rem)] sm:w-[390px] max-h-[75vh] sm:max-h-[560px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
         >
-          {/* Navy + Gold Header */}
-          <div className="bg-gradient-to-r from-[#0F2342] via-[#1A365D] to-[#1A365D] text-white px-4 py-3 border-b-2 border-[#D97706] flex items-center justify-between gap-2">
+          {/* Dynamic Tenant Brand Header */}
+          <div
+            className="px-4 py-3 border-b-2 flex items-center justify-between gap-2"
+            style={{
+              background: 'linear-gradient(135deg, var(--brand-primary-dark, #0F2342), var(--brand-primary, #1A365D))',
+              color: 'var(--brand-on-primary, #FFFFFF)',
+              borderBottomColor: 'var(--brand-accent, #D97706)',
+            }}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-white border-2 border-[#D97706] overflow-hidden flex items-center justify-center shadow-sm flex-shrink-0">
+              <div
+                className="w-10 h-10 rounded-full bg-white border-2 overflow-hidden flex items-center justify-center shadow-sm flex-shrink-0"
+                style={{ borderColor: 'var(--brand-accent, #D97706)' }}
+              >
                 <img
                   src="/images/shalaone-ai-bot.png"
                   alt="ShalaOne AI Bot"
@@ -578,11 +588,22 @@ export default function ShalaOneChatWidget() {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="group inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-gradient-to-r from-[#1A365D] to-[#0F2342] hover:from-[#0F2342] hover:to-[#1A365D] text-white border-2 border-[#D97706] shadow-xl transition-all active:scale-95 cursor-pointer"
+        className="group inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full border-2 shadow-xl transition-all active:scale-95 cursor-pointer"
+        style={{
+          background: 'linear-gradient(135deg, var(--brand-primary, #1A365D), var(--brand-primary-dark, #0F2342))',
+          color: 'var(--brand-on-primary, #FFFFFF)',
+          borderColor: 'var(--brand-accent, #D97706)',
+        }}
         aria-label="Open ShalaOne AI Assistant"
       >
         {isOpen ? (
-          <span className="w-8 h-8 rounded-full bg-[#D97706] text-white flex items-center justify-center flex-shrink-0">
+          <span
+            className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+            style={{
+              backgroundColor: 'var(--brand-accent, #D97706)',
+              color: 'var(--brand-on-accent, #FFFFFF)',
+            }}
+          >
             <X className="w-4 h-4" />
           </span>
         ) : (

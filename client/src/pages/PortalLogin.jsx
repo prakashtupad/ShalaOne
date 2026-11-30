@@ -190,7 +190,12 @@ export default function PortalLogin() {
   const displayPhone = school?.phone || SCHOOL_INFO.phone;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0B1B33] via-[#13294B] to-[#1A365D] flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+    <div
+      className="min-h-screen flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden"
+      style={{
+        background: 'linear-gradient(135deg, var(--brand-primary-dark, #0B1B33), var(--brand-primary, #1A365D))',
+      }}
+    >
       {/* Subtle Ambient Decorative Glows */}
       <div
         aria-hidden="true"
@@ -295,8 +300,8 @@ export default function PortalLogin() {
                 }}
                 className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
                   loginMode === 'staff'
-                    ? 'bg-[#1A365D] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-[#1A365D] hover:bg-white/60'
+                    ? 'bg-brand-primary text-brand-on-primary shadow-sm'
+                    : 'text-slate-600 hover:text-brand-primary hover:bg-white/60'
                 }`}
               >
                 <UserCheck
@@ -317,8 +322,8 @@ export default function PortalLogin() {
                 }}
                 className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer ${
                   loginMode === 'parent'
-                    ? 'bg-[#1A365D] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-[#1A365D] hover:bg-white/60'
+                    ? 'bg-brand-primary text-brand-on-primary shadow-sm'
+                    : 'text-slate-600 hover:text-brand-primary hover:bg-white/60'
                 }`}
               >
                 <GraduationCap

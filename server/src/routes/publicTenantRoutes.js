@@ -66,10 +66,17 @@ router.get('/schools', async (req, res) => {
 });
 
 /**
- * GET /api/public/s/:slug
+ * GET /api/public/s/:slug & GET /api/public/schools/:slug
  * Returns full public school configuration, theme, branding, and CMS content.
  */
 router.get('/s/:slug', resolvePublicTenant, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: req.school,
+  });
+});
+
+router.get('/schools/:slug', resolvePublicTenant, (req, res) => {
   return res.status(200).json({
     success: true,
     data: req.school,

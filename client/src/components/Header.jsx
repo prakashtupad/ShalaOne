@@ -41,7 +41,7 @@ export default function Header() {
     <header
       className={`sticky top-0 z-50 backdrop-blur-md shadow-sm ${
         !isPortalRoute
-          ? 'bg-[#1A365D] md:bg-white/95 border-b border-[#D97706]/40 md:border-slate-200 pt-[env(safe-area-inset-top)] md:pt-0'
+          ? 'bg-brand-primary md:bg-white/95 border-b border-brand-accent/40 md:border-slate-200 pt-[env(safe-area-inset-top)] md:pt-0'
           : 'bg-white/95 border-b border-slate-200'
       }`}
     >

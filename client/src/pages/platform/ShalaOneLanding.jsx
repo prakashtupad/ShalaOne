@@ -17,7 +17,7 @@ import {
   Layers,
   Home,
 } from 'lucide-react';
-import { applyTenantTheme } from '../../context/TenantContext';
+import { resetToDefaultTheme } from '../../utils/tenantTheme';
 import { useLanguage } from '../../context/LanguageContext';
 import LanguageToggle from '../../components/LanguageToggle';
 import BackToTopButton from '../../components/BackToTopButton';
@@ -88,7 +88,7 @@ export default function ShalaOneLanding() {
   }, []);
 
   useEffect(() => {
-    applyTenantTheme({ primaryColor: '#1A365D', accentColor: '#D97706' });
+    resetToDefaultTheme();
     document.title = 'ShalaOne (ಶಾಲಾ ಒನ್) — One App for the Entire School';
 
     fetch('/api/public/schools')

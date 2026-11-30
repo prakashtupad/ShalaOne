@@ -5,12 +5,26 @@
 @layer base {
   :root {
     --brand-primary: #1A365D;
+    --brand-primary-dark: #0F2342;
+    --brand-primary-light: rgba(26, 54, 93, 0.09);
+    --brand-on-primary: #FFFFFF;
     --brand-accent: #D97706;
+    --brand-accent-dark: #B45309;
+    --brand-accent-light: rgba(217, 119, 6, 0.12);
+    --brand-on-accent: #FFFFFF;
+    --brand-surface: #F8FAFC;
     --brand-primary-rgb: 26 54 93;
     --brand-primary-dark-rgb: 15 35 66;
     --brand-primary-light-rgb: 42 74 127;
     --brand-accent-rgb: 217 119 6;
     --brand-accent-light-rgb: 245 158 11;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
   }
 
   html {

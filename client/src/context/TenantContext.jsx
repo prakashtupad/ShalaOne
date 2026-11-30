@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { readTenantCache, writeTenantCache } from '../utils/tenantCache';
+import { applyTenantTheme, resetToDefaultTheme } from '../utils/tenantTheme';
+
+export { applyTenantTheme, resetToDefaultTheme };
 
 const TenantContext = createContext(null);
 
@@ -76,58 +79,6 @@ export const DEFAULT_TENANT_FALLBACK = {
     customBirthdayWishTemplate: 'Wishing you joy, good health, and academic excellence! 🎂✨',
   },
 };
-
-function hexToRgbTuple(hex, fallback = [26, 54, 93]) {
-  if (!hex || typeof hex !== 'string') return fallback;
-  const cleaned = hex.replace('#', '').trim();
-  const full =
-    cleaned.length === 3
-      ? cleaned
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : cleaned;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return fallback;
-  return [
-    parseInt(full.slice(0, 2), 16),
-    parseInt(full.slice(2, 4), 16),
-    parseInt(full.slice(4, 6), 16),
-  ];
-}
-
-function darkenRgb([r, g, b], factor = 0.7) {
-  return [Math.round(r * factor), Math.round(g * factor), Math.round(b * factor)];
-}
-
-function lightenRgb([r, g, b], factor = 0.18) {
-  return [
-    Math.min(255, Math.round(r + (255 - r) * factor)),
-    Math.min(255, Math.round(g + (255 - g) * factor)),
-    Math.min(255, Math.round(b + (255 - b) * factor)),
-  ];
-}
-
-export function applyTenantTheme(theme = {}) {
-  if (typeof document === 'undefined') return;
-  const primary = theme.primaryColor || '#1A365D';
-  const accent = theme.accentColor || '#D97706';
-
-  const pRgb = hexToRgbTuple(primary, [26, 54, 93]);
-  const pDark = darkenRgb(pRgb, 0.7);
-  const pLight = lightenRgb(pRgb, 0.2);
-
-  const aRgb = hexToRgbTuple(accent, [217, 119, 6]);
-  const aLight = lightenRgb(aRgb, 0.2);
-
-  const rootStyle = document.documentElement.style;
-  rootStyle.setProperty('--brand-primary', primary);
-  rootStyle.setProperty('--brand-accent', accent);
-  rootStyle.setProperty('--brand-primary-rgb', pRgb.join(' '));
-  rootStyle.setProperty('--brand-primary-dark-rgb', pDark.join(' '));
-  rootStyle.setProperty('--brand-primary-light-rgb', pLight.join(' '));
-  rootStyle.setProperty('--brand-accent-rgb', aRgb.join(' '));
-  rootStyle.setProperty('--brand-accent-light-rgb', aLight.join(' '));
-}
 
 export function TenantProvider({ children, overrideSlug }) {
   const params = useParams();
