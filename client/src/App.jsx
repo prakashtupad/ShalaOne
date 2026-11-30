@@ -30,6 +30,7 @@ import InstallPwaBanner from './components/InstallPwaBanner';
 import FloatingWhatsAppButton from './components/FloatingWhatsAppButton';
 
 // Staff & Teacher Portal Pages & Modules
+import ShalaOneChatWidget from './components/chat/ShalaOneChatWidget';
 import PortalLogin from './pages/PortalLogin';
 import PortalDashboard from './pages/PortalDashboard';
 import PortalLayout from './components/portal/PortalLayout';
@@ -360,6 +361,8 @@ export default function App() {
             {/* Fallback redirect */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          {/* Global Role-Aware Multi-Tenant AI Assistant */}
+          <ShalaOneChatWidget />
         </BrowserRouter>
       </AuthProvider>
     </LanguageProvider>

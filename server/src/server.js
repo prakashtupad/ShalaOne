@@ -21,6 +21,7 @@ const superAdminRoutes = require('./routes/superAdminRoutes');
 const publicTenantRoutes = require('./routes/publicTenantRoutes');
 const tenantErpRoutes = require('./routes/tenantErpRoutes');
 const timetableRoutes = require('./routes/timetableRoutes');
+const chatRoutes = require('./routes/chatRoutes');
 const { seedDefaultHolidays } = require('./seed/seedHolidays');
 const { ensurePlatformSeeded } = require('./config/seedDefaultTemplate');
 const { resolvePublicTenant, tenantGuard } = require('./middleware/tenantGuard');
@@ -87,6 +88,10 @@ app.use('/api/v1/s/:slug/erp', tenantErpRoutes);
 app.use('/api/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
 app.use('/api/v1/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
 app.use('/api/v1/timetables', protectStaffOrParent, resolvePublicTenant, tenantGuard, timetableRoutes);
+
+// Role-Aware Multi-Tenant AI Chatbot Endpoint
+app.use('/api/chat', chatRoutes);
+app.use('/api/v1/chat', chatRoutes);
 
 // Legacy / Default Tenant API v1 Routes (resolves x-school-slug or defaults to kes-khanatti)
 app.use('/api/v1/enquiries', resolvePublicTenant, enquiryRoutes);
