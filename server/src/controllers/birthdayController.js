@@ -164,11 +164,12 @@ exports.getTodayBirthdays = async (req, res) => {
 // GET /api/v1/birthdays/settings
 exports.getBirthdaySettings = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     let settings;
     if (isDbConnected()) {
-      settings = await SiteSettings.findOne();
+      settings = await SiteSettings.findOne({ schoolId });
       if (!settings) {
-        settings = await SiteSettings.create({});
+        settings = await SiteSettings.create({ schoolId });
       }
     } else {
       settings = memoryStore.siteSettings;
@@ -190,6 +191,7 @@ exports.getBirthdaySettings = async (req, res) => {
 // PATCH /api/v1/birthdays/settings
 exports.updateBirthdaySettings = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const {
       enableBirthdayTicker,
       enableBirthdayCampusCard,
@@ -198,9 +200,9 @@ exports.updateBirthdaySettings = async (req, res) => {
 
     let settings;
     if (isDbConnected()) {
-      settings = await SiteSettings.findOne();
+      settings = await SiteSettings.findOne({ schoolId });
       if (!settings) {
-        settings = new SiteSettings({});
+        settings = new SiteSettings({ schoolId });
       }
       if (typeof enableBirthdayTicker === 'boolean') {
         settings.enableBirthdayTicker = enableBirthdayTicker;

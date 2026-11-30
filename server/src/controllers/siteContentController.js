@@ -6,27 +6,28 @@ const memoryStore = require('../utils/memoryStore');
 const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
 
 const ALLOWED_SECTIONS = ['hero_carousel', 'about_us', 'campus_life', 'leadership'];
-let hasCheckedAutoSeed = false;
+const seededSchools = new Set();
 
-async function ensureSeededIfEmpty() {
-  if (hasCheckedAutoSeed) return;
+async function ensureSeededIfEmpty(schoolId) {
+  const sidKey = String(schoolId || KES_SCHOOL_ID);
+  if (seededSchools.has(sidKey)) return;
   const dbStatus = getDbStatus();
   if (!dbStatus.isConnected) return;
 
   try {
     for (const sec of ALLOWED_SECTIONS) {
-      const count = await SiteContent.countDocuments({ section: sec });
+      const count = await SiteContent.countDocuments({ schoolId: sidKey, section: sec });
       if (count === 0) {
         const itemsForSec = DEFAULT_SITE_CONTENT.filter((i) => i.section === sec).map(
-          ({ _id, ...rest }) => rest
+          ({ _id, ...rest }) => ({ ...rest, schoolId: sidKey })
         );
         if (itemsForSec.length > 0) {
           await SiteContent.insertMany(itemsForSec);
-          console.log(`[SiteContent] Auto-seeded ${itemsForSec.length} default items for "${sec}".`);
+          console.log(`[SiteContent] Auto-seeded ${itemsForSec.length} default items for school ${sidKey} ("${sec}").`);
         }
       }
     }
-    hasCheckedAutoSeed = true;
+    seededSchools.add(sidKey);
   } catch (err) {
     console.error('[SiteContent Auto-Seed Error]', err.message);
   }
@@ -43,7 +44,7 @@ exports.getSiteContent = async (req, res) => {
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      await ensureSeededIfEmpty();
+      await ensureSeededIfEmpty(schoolId);
 
       const filter = { schoolId };
       if (section && ALLOWED_SECTIONS.includes(section)) {
@@ -141,7 +142,9 @@ exports.createSiteContent = async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const payload = {
+      schoolId,
       section,
       title: String(title).trim(),
       titleKn: String(titleKn || '').trim(),
@@ -210,7 +213,9 @@ exports.createSiteContent = async (req, res) => {
 exports.updateSiteContent = async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const updates = { ...req.body };
+    delete updates.schoolId;
 
     if (updates.displayOrder !== undefined) {
       updates.displayOrder = Number(updates.displayOrder) || 0;
@@ -219,10 +224,14 @@ exports.updateSiteContent = async (req, res) => {
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      const updated = await SiteContent.findByIdAndUpdate(id, updates, {
-        new: true,
-        runValidators: true,
-      });
+      const updated = await SiteContent.findOneAndUpdate(
+        { _id: id, schoolId },
+        updates,
+        {
+          new: true,
+          runValidators: true,
+        }
+      );
 
       if (updated) {
         return res.status(200).json({
@@ -236,7 +245,9 @@ exports.updateSiteContent = async (req, res) => {
 
     // MemoryStore fallback
     const memItem = (memoryStore.siteContent || []).find(
-      (item) => String(item._id) === String(id)
+      (item) =>
+        String(item._id) === String(id) &&
+        String(item.schoolId || KES_SCHOOL_ID) === String(schoolId)
     );
     if (!memItem) {
       return res.status(404).json({
@@ -271,14 +282,17 @@ exports.updateSiteContent = async (req, res) => {
 exports.deleteSiteContent = async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      await SiteContent.findByIdAndDelete(id);
+      await SiteContent.findOneAndDelete({ _id: id, schoolId });
     }
 
     const idx = (memoryStore.siteContent || []).findIndex(
-      (item) => String(item._id) === String(id)
+      (item) =>
+        String(item._id) === String(id) &&
+        String(item.schoolId || KES_SCHOOL_ID) === String(schoolId)
     );
     if (idx !== -1) {
       memoryStore.siteContent.splice(idx, 1);
