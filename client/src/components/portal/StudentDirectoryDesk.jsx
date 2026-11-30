@@ -81,10 +81,20 @@ export default function StudentDirectoryDesk() {
   const [sectionFilter, setSectionFilter] = useState('All');
   const [feeStatusFilter, setFeeStatusFilter] = useState('all'); // 'all' | 'paid' | 'partial' | 'unpaid'
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Pagination States
+  // Server-Side Pagination States
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [serverPagination, setServerPagination] = useState({
+    page: 1,
+    limit: 20,
+    totalRecords: 0,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const [serverSummary, setServerSummary] = useState(null);
 
   // Multi-Step Onboarding Wizard & Full Profile Drawer States
   const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
@@ -100,145 +110,138 @@ export default function StudentDirectoryDesk() {
   const [toastAlert, setToastAlert] = useState('');
   const [exportingExcel, setExportingExcel] = useState(false);
 
+  // 300ms debounced server search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Reset to page 1 whenever filters or page size change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [gradeFilter, sectionFilter, feeStatusFilter, debouncedSearch, rowsPerPage]);
+
   const fetchStudents = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/v1/students', {
+      const params = new URLSearchParams();
+      params.set('page', String(currentPage));
+      params.set('limit', String(rowsPerPage));
+      if (gradeFilter && gradeFilter !== 'All Classes') params.set('grade', gradeFilter);
+      if (sectionFilter && sectionFilter !== 'All') params.set('section', sectionFilter);
+      if (feeStatusFilter && feeStatusFilter !== 'all') params.set('feeStatus', feeStatusFilter);
+      if (debouncedSearch) params.set('search', debouncedSearch);
+
+      const res = await fetch(`/api/v1/students?${params.toString()}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setAllStudents(sortStudentsByAdmNoAsc(data.students || data.data || []));
+        const list = sortStudentsByAdmNoAsc(data.students || data.data || []);
+        setAllStudents(list);
+        if (data.pagination) {
+          setServerPagination(data.pagination);
+        } else {
+          setServerPagination({
+            page: currentPage,
+            limit: rowsPerPage,
+            totalRecords: list.length,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: false,
+          });
+        }
+        if (data.summary) {
+          setServerSummary(data.summary);
+        }
       }
     } catch (err) {
       console.error('Error fetching students:', err);
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, currentPage, rowsPerPage, gradeFilter, sectionFilter, feeStatusFilter, debouncedSearch]);
+
+  // Fetch full single-student document (including full paymentLogs & documents) on demand
+  const fetchFullStudentById = useCallback(
+    async (studentObj, onLoaded) => {
+      onLoaded(studentObj);
+      if (!token || !studentObj?._id) return;
+      try {
+        const res = await fetch(`/api/v1/students/${studentObj._id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        if (res.ok && data.success && (data.student || data.data)) {
+          onLoaded(data.student || data.data);
+        }
+      } catch {
+        // Keep summary student object if offline
+      }
+    },
+    [token]
+  );
 
   useEffect(() => {
     fetchStudents();
   }, [fetchStudents]);
 
-  // Compute live KPI & quick class-pill counts from the full directory
+  // Compute live KPI & quick class-pill counts from server aggregation (scales to 10,000+ students)
   const { kpiCounts, classPillCounts } = useMemo(() => {
-    let paid = 0;
-    let partial = 0;
-    let unpaid = 0;
-    let nursery = 0;
-    let lkg = 0;
-    let ukg = 0;
-    let grades1to5 = 0;
-
-    allStudents.forEach((st) => {
-      const paidAmt = Number(st.feeDetails?.amountPaid || 0);
-      const totalFeeAmt = Math.max(
-        Number(st.feeDetails?.admissionFeeAmount || paidAmt || 500),
-        paidAmt
-      );
-      const balanceAmt = Math.max(
-        0,
-        Number(st.feeDetails?.balanceDue ?? totalFeeAmt - paidAmt)
-      );
-      if (paidAmt > 0 && balanceAmt === 0) paid += 1;
-      else if (paidAmt > 0 && balanceAmt > 0) partial += 1;
-      else unpaid += 1;
-
-      const g = String(st.grade || '').trim();
-      if (g === 'Nursery') nursery += 1;
-      else if (g === 'LKG') lkg += 1;
-      else if (g === 'UKG') ukg += 1;
-      else if (['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].includes(g)) {
-        grades1to5 += 1;
-      }
-    });
-
+    if (serverSummary) {
+      return {
+        kpiCounts: {
+          total: serverSummary.totalEnrolled || 0,
+          paid: serverSummary.paid || 0,
+          partial: serverSummary.partial || 0,
+          unpaid: serverSummary.unpaid || 0,
+        },
+        classPillCounts: {
+          all: serverSummary.totalEnrolled || 0,
+          Nursery: serverSummary.nursery || 0,
+          LKG: serverSummary.lkg || 0,
+          UKG: serverSummary.ukg || 0,
+          'Grade 1-5': serverSummary.grades1to5 || 0,
+        },
+      };
+    }
     return {
-      kpiCounts: { total: allStudents.length, paid, partial, unpaid },
-      classPillCounts: {
-        all: allStudents.length,
-        Nursery: nursery,
-        LKG: lkg,
-        UKG: ukg,
-        'Grade 1-5': grades1to5,
-      },
+      kpiCounts: { total: allStudents.length, paid: 0, partial: 0, unpaid: 0 },
+      classPillCounts: { all: allStudents.length, Nursery: 0, LKG: 0, UKG: 0, 'Grade 1-5': 0 },
     };
-  }, [allStudents]);
+  }, [serverSummary, allStudents.length]);
 
-  // Filtered students list (always sorted ascending by Adm No)
-  const students = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return allStudents.filter((st) => {
-      if (gradeFilter === 'Grade 1-5') {
-        if (!['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].includes(st.grade)) {
-          return false;
-        }
-      } else if (gradeFilter && gradeFilter !== 'All Classes') {
-        if (st.grade !== gradeFilter) return false;
-      }
-
-      if (sectionFilter && sectionFilter !== 'All') {
-        const stSec = String(st.section || 'A').trim().toUpperCase();
-        if (stSec !== String(sectionFilter).trim().toUpperCase()) return false;
-      }
-
-      if (feeStatusFilter !== 'all') {
-        const paidAmt = Number(st.feeDetails?.amountPaid || 0);
-        const totalFeeAmt = Math.max(
-          Number(st.feeDetails?.admissionFeeAmount || paidAmt || 500),
-          paidAmt
-        );
-        const balanceAmt = Math.max(
-          0,
-          Number(st.feeDetails?.balanceDue ?? totalFeeAmt - paidAmt)
-        );
-        if (feeStatusFilter === 'paid' && !(paidAmt > 0 && balanceAmt === 0)) return false;
-        if (feeStatusFilter === 'partial' && !(paidAmt > 0 && balanceAmt > 0)) return false;
-        if (feeStatusFilter === 'unpaid' && paidAmt !== 0) return false;
-      }
-
-      if (q) {
-        const haystack = [
-          st.studentName,
-          st.admissionNumber,
-          st.primaryPhone,
-          st.whatsappNumber,
-          st.aadhaarNumber,
-          st.studentAadhaarNo,
-          st.previousStudy?.stsNumber,
-          st.father?.name,
-          st.fatherName,
-          st.mother?.name,
-          st.motherName,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-
-      return true;
-    });
-  }, [allStudents, gradeFilter, sectionFilter, feeStatusFilter, searchQuery]);
-
-  // Reset to page 1 whenever filters or page size change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [gradeFilter, sectionFilter, feeStatusFilter, searchQuery, rowsPerPage]);
-
-  const totalPages = Math.max(1, Math.ceil(students.length / rowsPerPage));
+  const students = allStudents;
+  const totalRecords = serverPagination.totalRecords ?? students.length;
+  const totalPages = Math.max(1, serverPagination.totalPages || 1);
   const safePage = Math.min(currentPage, totalPages);
   const startIdx = (safePage - 1) * rowsPerPage;
-  const endIdx = Math.min(startIdx + rowsPerPage, students.length);
+  const endIdx = Math.min(startIdx + students.length, totalRecords);
+  const paginatedStudents = students;
 
-  const paginatedStudents = useMemo(
-    () => students.slice(startIdx, endIdx),
-    [students, startIdx, endIdx]
-  );
+  useEffect(() => {
+    // Hydrate full paymentLogs & documents on demand whenever Audit History or Profile opens
+    if (auditLogModalStudent?._id && !auditLogModalStudent?.feeDetails?.paymentLogs) {
+      fetchFullStudentById(auditLogModalStudent, setAuditLogModalStudent);
+    }
+  }, [auditLogModalStudent?._id, fetchFullStudentById]);
+
+  useEffect(() => {
+    if (selectedProfileStudent?._id && !selectedProfileStudent?.documents?.birthCertificateUrl) {
+      fetchFullStudentById(selectedProfileStudent, setSelectedProfileStudent);
+    }
+  }, [selectedProfileStudent?._id, fetchFullStudentById]);
+
+  useEffect(() => {
+    if (receiptModalStudent?._id && !receiptModalStudent?.feeDetails?.paymentLogs) {
+      fetchFullStudentById(receiptModalStudent, setReceiptModalStudent);
+    }
+  }, [receiptModalStudent?._id, fetchFullStudentById]);
 
   const visiblePageNumbers = useMemo(() => {
     if (totalPages <= 7) {
@@ -262,10 +265,10 @@ export default function StudentDirectoryDesk() {
       <div className="text-xs text-slate-600 font-medium whitespace-nowrap">
         Showing{' '}
         <span className="font-semibold text-slate-800">
-          {students.length === 0 ? 0 : startIdx + 1} - {endIdx}
+          {totalRecords === 0 ? 0 : startIdx + 1} - {endIdx}
         </span>{' '}
-        of <span className="font-semibold text-slate-800">{students.length}</span>{' '}
-        {students.length === 1 ? 'student' : 'students'}
+        of <span className="font-semibold text-slate-800">{totalRecords}</span>{' '}
+        {totalRecords === 1 ? 'student' : 'students'}
       </div>
 
       {/* Center: Previous | 1 2 3 ... | Next */}

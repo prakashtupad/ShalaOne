@@ -295,8 +295,11 @@ const studentSchema = new mongoose.Schema(
     },
 
     // 4. Document Reference URLs & Enclosures Checklist
+    photoUrl: { type: String, default: '' },
+    photoKey: { type: String, default: '' },
     documents: {
       studentPhotoUrl: { type: String, default: '' },
+      studentPhotoKey: { type: String, default: '' },
       birthCertificateUrl: { type: String, default: '' },
       studentAadhaarUrl: { type: String, default: '' },
       parentAadhaarUrl: { type: String, default: '' },
@@ -521,10 +524,11 @@ studentSchema.pre('validate', function (next) {
   next();
 });
 
-// Compound indexes for multi-tenant isolation & fast lookups
+// Compound indexes for multi-tenant isolation & fast 10,000+ student pagination
 studentSchema.index({ schoolId: 1, admissionNumber: 1 }, { unique: true });
 studentSchema.index({ schoolId: 1, 'feeDetails.receiptNumber': 1 }, { unique: true, sparse: true });
 studentSchema.index({ schoolId: 1, primaryPhone: 1 });
+studentSchema.index({ schoolId: 1, status: 1, grade: 1, section: 1, rollNumber: 1 });
 studentSchema.index({ schoolId: 1, grade: 1, section: 1, status: 1 });
 
 module.exports = mongoose.model('Student', studentSchema);

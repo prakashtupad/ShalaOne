@@ -3,6 +3,7 @@ const Student = require('../models/Student');
 const { getDbStatus } = require('../config/db');
 const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
+const { offloadBase64Image } = require('../services/storageService');
 
 /**
  * Normalize transportDetails sub-document cleanly (distance-based variable annualCabFee)
@@ -340,19 +341,49 @@ async function generateAdmissionNumber(grade = 'Grade 1', isConnected = false) {
 
 /**
  * GET /api/v1/students
- * Query parameters: grade, section, academicYear, search
+ * Server-side paginated, lightweight student directory endpoint (scales cleanly to 10,000+ students).
+ * Query parameters: page, limit, grade / className, section, academicYear, feeStatus, search, all
  */
 exports.getStudents = async (req, res) => {
   try {
-    const { grade, section, academicYear, search } = req.query;
+    const {
+      grade,
+      className,
+      section,
+      academicYear,
+      feeStatus,
+      search,
+      page: rawPage,
+      limit: rawLimit,
+      all,
+    } = req.query;
     const dbStatus = getDbStatus();
+
+    const resolvedGrade = grade || className;
+    const isAllExport = all === 'true' || all === '1';
+    const page = Math.max(1, parseInt(rawPage, 10) || 1);
+    const limit = isAllExport
+      ? Math.min(500, Math.max(1, parseInt(rawLimit, 10) || 500))
+      : Math.min(100, Math.max(1, parseInt(rawLimit, 10) || 50));
+    const skip = (page - 1) * limit;
 
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     if (dbStatus.isConnected) {
-      const filter = { schoolId, status: { $in: ['Active', 'Enrolled'] } };
+      const baseSchoolFilter = {
+        schoolId: new mongoose.Types.ObjectId(schoolId),
+        status: { $in: ['Active', 'Enrolled'] },
+      };
+      const filter = { ...baseSchoolFilter };
 
-      if (grade && grade !== 'All' && grade !== 'All Classes' && grade !== 'all') {
-        filter.grade = grade;
+      if (resolvedGrade === 'Grade 1-5') {
+        filter.grade = { $in: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'] };
+      } else if (
+        resolvedGrade &&
+        resolvedGrade !== 'All' &&
+        resolvedGrade !== 'All Classes' &&
+        resolvedGrade !== 'all'
+      ) {
+        filter.grade = resolvedGrade;
       }
       if (section && section !== 'All' && section !== 'all') {
         filter.section = String(section).trim().toUpperCase();
@@ -361,8 +392,31 @@ exports.getStudents = async (req, res) => {
         filter.academicYear = academicYear;
       }
 
+      if (feeStatus && feeStatus !== 'all') {
+        const normFee = String(feeStatus).trim().toLowerCase();
+        if (normFee === 'paid') {
+          filter['feeDetails.amountPaid'] = { $gt: 0 };
+          filter['feeDetails.balanceDue'] = { $lte: 0 };
+        } else if (normFee === 'partial') {
+          filter['feeDetails.amountPaid'] = { $gt: 0 };
+          filter['feeDetails.balanceDue'] = { $gt: 0 };
+        } else if (normFee === 'unpaid' || normFee === 'pending') {
+          filter.$and = [
+            ...(filter.$and || []),
+            {
+              $or: [
+                { 'feeDetails.amountPaid': { $lte: 0 } },
+                { 'feeDetails.amountPaid': { $exists: false } },
+              ],
+            },
+          ];
+        }
+      }
+
       if (search && String(search).trim()) {
-        const s = String(search).trim();
+        const s = String(search)
+          .trim()
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         filter.$or = [
           { studentName: { $regex: s, $options: 'i' } },
           { admissionNumber: { $regex: s, $options: 'i' } },
@@ -377,15 +431,114 @@ exports.getStudents = async (req, res) => {
         ];
       }
 
-      const students = await Student.find(filter)
-        .sort({ grade: 1, section: 1, rollNumber: 1, studentName: 1 })
-        .lean();
+      // Lightweight projection: excludes heavy paymentLogs, full documents, and Aadhaar/PAN IDs
+      const [students, totalRecords, summaryAgg] = await Promise.all([
+        Student.find(filter)
+          .select(
+            '-feeDetails.paymentLogs -documents.birthCertificateUrl -documents.studentAadhaarUrl -documents.parentAadhaarUrl -documents.previousTcUrl -aadhaarNumber -studentAadhaarNo -father.aadhaarNo -father.panNo -mother.aadhaarNo -mother.panNo -__v'
+          )
+          .sort({ admissionNumber: 1, grade: 1, section: 1, rollNumber: 1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Student.countDocuments(filter),
+        Student.aggregate([
+          { $match: baseSchoolFilter },
+          {
+            $group: {
+              _id: null,
+              totalEnrolled: { $sum: 1 },
+              paid: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $gt: [{ $ifNull: ['$feeDetails.amountPaid', 0] }, 0] },
+                        { $lte: [{ $ifNull: ['$feeDetails.balanceDue', 0] }, 0] },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+              partial: {
+                $sum: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $gt: [{ $ifNull: ['$feeDetails.amountPaid', 0] }, 0] },
+                        { $gt: [{ $ifNull: ['$feeDetails.balanceDue', 0] }, 0] },
+                      ],
+                    },
+                    1,
+                    0,
+                  ],
+                },
+              },
+              unpaid: {
+                $sum: {
+                  $cond: [{ $lte: [{ $ifNull: ['$feeDetails.amountPaid', 0] }, 0] }, 1, 0],
+                },
+              },
+              nursery: { $sum: { $cond: [{ $eq: ['$grade', 'Nursery'] }, 1, 0] } },
+              lkg: { $sum: { $cond: [{ $eq: ['$grade', 'LKG'] }, 1, 0] } },
+              ukg: { $sum: { $cond: [{ $eq: ['$grade', 'UKG'] }, 1, 0] } },
+              grades1to5: {
+                $sum: {
+                  $cond: [
+                    { $in: ['$grade', ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5']] },
+                    1,
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ]),
+      ]);
+
+      const agg = summaryAgg[0] || {
+        totalEnrolled: 0,
+        paid: 0,
+        partial: 0,
+        unpaid: 0,
+        nursery: 0,
+        lkg: 0,
+        ukg: 0,
+        grades1to5: 0,
+      };
+      const totalPages = Math.max(1, Math.ceil(totalRecords / limit));
+      const pagination = {
+        page,
+        limit,
+        total: totalRecords,
+        totalRecords,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPrevPage: page > 1,
+      };
+      const summary = {
+        totalEnrolled: agg.totalEnrolled,
+        fullyPaid: agg.paid,
+        paid: agg.paid,
+        partial: agg.partial,
+        unpaid: agg.unpaid,
+        partialOrDue: agg.partial + agg.unpaid,
+        nursery: agg.nursery,
+        lkg: agg.lkg,
+        ukg: agg.ukg,
+        grades1to5: agg.grades1to5,
+      };
 
       return res.status(200).json({
         success: true,
         count: students.length,
         students,
         data: students,
+        pagination,
+        summary,
+        stats: summary,
       });
     }
 
@@ -450,10 +603,11 @@ exports.getStudents = async (req, res) => {
 exports.getStudentById = async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
-      const student = await Student.findById(id).lean();
+      const student = await Student.findOne({ _id: id, schoolId }).lean();
       if (!student) {
         return res.status(404).json({
           success: false,
@@ -538,6 +692,19 @@ exports.createStudent = async (req, res) => {
 
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     payload.schoolId = schoolId;
+
+    // Offload any incoming Base64 student photo to S3/R2 object storage (or local uploads)
+    const schoolSlug = req.school?.slug || req.headers['x-school-slug'] || 'platform';
+    const incomingPhoto = payload.photoUrl || payload.documents?.studentPhotoUrl || '';
+    if (incomingPhoto && incomingPhoto.startsWith('data:image/')) {
+      const offloaded = await offloadBase64Image(incomingPhoto, schoolSlug, 'students');
+      payload.photoUrl = offloaded.url;
+      payload.photoKey = offloaded.storageKey || '';
+      if (payload.documents) {
+        payload.documents.studentPhotoUrl = offloaded.url;
+        payload.documents.studentPhotoKey = offloaded.storageKey || '';
+      }
+    }
 
     if (dbStatus.isConnected) {
       const existing = await Student.findOne({

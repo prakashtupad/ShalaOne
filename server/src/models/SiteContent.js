@@ -57,6 +57,11 @@ const siteContentSchema = new mongoose.Schema(
       required: [true, 'Image URL is required'],
       trim: true,
     },
+    imageKey: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     caption: {
       type: String,
       trim: true,

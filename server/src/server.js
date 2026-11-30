@@ -85,6 +85,8 @@ app.use('/api/public', publicTenantRoutes);
 app.use('/api/v1/public', publicTenantRoutes);
 app.use('/api/s/:slug/erp', tenantErpRoutes);
 app.use('/api/v1/s/:slug/erp', tenantErpRoutes);
+app.use('/api/s/:slug/upload', protect, tenantGuard, uploadRoutes);
+app.use('/api/v1/s/:slug/upload', protect, tenantGuard, uploadRoutes);
 app.use('/api/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
 app.use('/api/v1/s/:slug/timetables', protectStaffOrParent, tenantGuard, timetableRoutes);
 app.use('/api/v1/timetables', protectStaffOrParent, resolvePublicTenant, tenantGuard, timetableRoutes);

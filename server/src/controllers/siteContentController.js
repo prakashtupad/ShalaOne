@@ -5,6 +5,7 @@ const { getDbStatus } = require('../config/db');
 const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
+const { offloadBase64Image, deleteTenantAsset } = require('../services/storageService');
 
 const ALLOWED_SECTIONS = ['hero_carousel', 'about_us', 'campus_life', 'leadership'];
 const seededSchools = new Set();
@@ -209,6 +210,9 @@ exports.createSiteContent = async (req, res) => {
       });
     }
 
+    const schoolSlug = req.school?.slug || req.headers['x-school-slug'] || 'platform';
+    const offloaded = await offloadBase64Image(safeImageUrl, schoolSlug, 'site');
+
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const payload = {
       schoolId,
@@ -220,7 +224,8 @@ exports.createSiteContent = async (req, res) => {
       description: String(description).trim(),
       descriptionKn: String(descriptionKn || '').trim(),
       secondaryDescription: String(secondaryDescription || '').trim(),
-      imageUrl: safeImageUrl,
+      imageUrl: offloaded.url || safeImageUrl,
+      imageKey: offloaded.storageKey || '',
       caption: String(caption || '').trim(),
       primaryButtonText: String(primaryButtonText || '').trim(),
       primaryButtonLink: sanitizeSafeLink(primaryButtonLink, '#enquiry'),
@@ -304,7 +309,12 @@ exports.updateSiteContent = async (req, res) => {
           message: 'Image URL must be a valid relative path, https:// URL, or uploaded image.',
         });
       }
-      updates.imageUrl = safeImg;
+      const schoolSlug = req.school?.slug || req.headers['x-school-slug'] || 'platform';
+      const offloaded = await offloadBase64Image(safeImg, schoolSlug, 'site');
+      updates.imageUrl = offloaded.url || safeImg;
+      if (offloaded.storageKey) {
+        updates.imageKey = offloaded.storageKey;
+      }
     }
     if (updates.primaryButtonLink !== undefined) {
       updates.primaryButtonLink = sanitizeSafeLink(updates.primaryButtonLink, '#enquiry');
@@ -381,7 +391,10 @@ exports.deleteSiteContent = async (req, res) => {
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      await SiteContent.findOneAndDelete({ _id: id, schoolId });
+      const deleted = await SiteContent.findOneAndDelete({ _id: id, schoolId }).lean();
+      if (deleted?.imageKey) {
+        await deleteTenantAsset(deleted.imageKey);
+      }
     }
 
     const idx = (memoryStore.siteContent || []).findIndex(
