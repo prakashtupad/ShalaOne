@@ -425,8 +425,12 @@ export default function ShalaOneChatWidget() {
           {/* Navy + Gold Header */}
           <div className="bg-gradient-to-r from-[#0F2342] via-[#1A365D] to-[#1A365D] text-white px-4 py-3 border-b-2 border-[#D97706] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#D97706] text-white flex items-center justify-center shadow-sm flex-shrink-0">
-                <Sparkles className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-full bg-white border-2 border-[#D97706] overflow-hidden flex items-center justify-center shadow-sm flex-shrink-0">
+                <img
+                  src="/images/shalaone-ai-bot.png"
+                  alt="ShalaOne AI Bot"
+                  className="w-full h-full object-cover"
+                />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -574,12 +578,22 @@ export default function ShalaOneChatWidget() {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-[#1A365D] to-[#0F2342] hover:from-[#0F2342] hover:to-[#1A365D] text-white border-2 border-[#D97706] shadow-xl transition-all active:scale-95 cursor-pointer"
+        className="group inline-flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-gradient-to-r from-[#1A365D] to-[#0F2342] hover:from-[#0F2342] hover:to-[#1A365D] text-white border-2 border-[#D97706] shadow-xl transition-all active:scale-95 cursor-pointer"
         aria-label="Open ShalaOne AI Assistant"
       >
-        <span className="w-6 h-6 rounded-full bg-[#D97706] text-white flex items-center justify-center flex-shrink-0">
-          {isOpen ? <X className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
-        </span>
+        {isOpen ? (
+          <span className="w-8 h-8 rounded-full bg-[#D97706] text-white flex items-center justify-center flex-shrink-0">
+            <X className="w-4 h-4" />
+          </span>
+        ) : (
+          <span className="w-8 h-8 rounded-full bg-white overflow-hidden border border-amber-300 flex items-center justify-center flex-shrink-0 shadow-xs">
+            <img
+              src="/images/shalaone-ai-bot.png"
+              alt="ShalaOne AI"
+              className="w-full h-full object-cover"
+            />
+          </span>
+        )}
         <span className="text-xs font-bold tracking-wide whitespace-nowrap">
           {isOpen ? 'Close AI' : chatLang === 'kn' ? 'ಶಾಲಾ ಒನ್ AI' : 'ShalaOne AI'}
         </span>
