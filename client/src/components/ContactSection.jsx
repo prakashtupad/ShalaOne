@@ -1,9 +1,43 @@
 import React from 'react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
+import { useTenant } from '../context/TenantContext';
 
 export default function ContactSection() {
   const { t } = useLanguage();
+  const { slug, school } = useTenant();
+
+  const isKes = !slug || slug === 'kes-khanatti';
+  const societyName = school?.societyName || "Khanatti Education Society’s";
+  const schoolName = school?.name || 'Shri Siddharoodha English Medium School';
+  const regNo = school?.regNo || SCHOOL_INFO.registrationNo;
+  const address =
+    school?.address ||
+    'Khanatti Village, Mudalgi Taluk, Belagavi District, Karnataka - 591312';
+  const district = school?.district || 'Khanatti, Mudalgi Taluk';
+  const phoneDisplay = school?.phone || SCHOOL_INFO.phoneDisplay;
+  const phoneDigits = String(phoneDisplay).replace(/[^0-9+]/g, '');
+  const phoneHref = phoneDigits ? `tel:${phoneDigits}` : SCHOOL_INFO.phoneHref;
+  const waDigits = String(school?.whatsappNumber || phoneDisplay).replace(/[^0-9]/g, '');
+  const whatsappHref = waDigits
+    ? `https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`
+    : SCHOOL_INFO.whatsappHref;
+  const email = school?.email || SCHOOL_INFO.email;
+  const officeHours =
+    school?.cmsContent?.officeHours ||
+    (slug === 'shri-shrinivas-mudalgi'
+      ? 'Mon–Sat: 9:45 AM – 4:30 PM'
+      : SCHOOL_INFO.officeHours);
+  const mapQuery = encodeURIComponent(
+    isKes
+      ? 'Khanatti,Mudalagi,Belagavi,Karnataka'
+      : `${schoolName}, ${address}`
+  );
+  const mapEmbedUrl = `https://www.google.com/maps?q=${mapQuery}&output=embed`;
+  const mapExternalUrl = isKes
+    ? SCHOOL_INFO.mapQueryUrl
+    : `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
+
   return (
     <section id="contact" className="py-12 sm:py-16 bg-brand-cream">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -27,7 +61,7 @@ export default function ContactSection() {
                 School Office Information
               </h3>
               <span className="text-[11px] font-mono font-semibold text-brand-navy bg-slate-100 px-2.5 py-0.5 rounded border border-slate-200">
-                {SCHOOL_INFO.registrationNo}
+                {regNo}
               </span>
             </div>
 
@@ -38,13 +72,12 @@ export default function ContactSection() {
                   Postal Address
                 </strong>
                 <p className="text-sm text-slate-700 font-medium">
-                  Khanatti Education Society’s
+                  {societyName}
                   <br />
-                  Shri Siddharoodha English Medium School
+                  {schoolName}
                 </p>
                 <p className="text-xs text-slate-500 font-mono mt-1">
-                  <span className="placeholder-badge">Khanatti Village</span>, Mudalgi Taluk, Belagavi
-                  District, Karnataka - 591312
+                  {address}
                 </p>
               </div>
             </div>
@@ -57,13 +90,13 @@ export default function ContactSection() {
                 </strong>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
                   <a
-                    href={SCHOOL_INFO.phoneHref}
+                    href={phoneHref}
                     className="placeholder-badge hover:border-brand-navy transition"
                   >
-                    {SCHOOL_INFO.phoneDisplay}
+                    {phoneDisplay}
                   </a>
                   <a
-                    href={SCHOOL_INFO.whatsappHref}
+                    href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-semibold hover:bg-emerald-100 transition"
@@ -82,41 +115,43 @@ export default function ContactSection() {
                 </strong>
                 <p className="text-sm text-slate-700 font-mono mt-1">
                   <a
-                    href={`mailto:${SCHOOL_INFO.email}`}
+                    href={`mailto:${email}`}
                     className="placeholder-badge hover:border-brand-navy transition"
                   >
-                    {SCHOOL_INFO.email}
+                    {email}
                   </a>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-3">
-              <span className="p-2 rounded bg-slate-100 text-brand-navy font-bold text-sm">🌐</span>
-              <div>
-                <strong className="text-xs uppercase text-slate-500 tracking-wider block">
-                  Official Social Media
-                </strong>
-                <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <a
-                    href={SCHOOL_INFO.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="placeholder-badge hover:border-brand-navy transition"
-                  >
-                    Instagram: {SCHOOL_INFO.instagramHandle}
-                  </a>
-                  <a
-                    href={SCHOOL_INFO.facebookUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="placeholder-badge hover:border-brand-navy transition"
-                  >
-                    Facebook: Khanatti Education Society
-                  </a>
+            {isKes && (
+              <div className="flex items-start gap-3">
+                <span className="p-2 rounded bg-slate-100 text-brand-navy font-bold text-sm">🌐</span>
+                <div>
+                  <strong className="text-xs uppercase text-slate-500 tracking-wider block">
+                    Official Social Media
+                  </strong>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <a
+                      href={SCHOOL_INFO.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="placeholder-badge hover:border-brand-navy transition"
+                    >
+                      Instagram: {SCHOOL_INFO.instagramHandle}
+                    </a>
+                    <a
+                      href={SCHOOL_INFO.facebookUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="placeholder-badge hover:border-brand-navy transition"
+                    >
+                      Facebook: Khanatti Education Society
+                    </a>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="flex items-start gap-3">
               <span className="p-2 rounded bg-slate-100 text-brand-navy font-bold text-sm">⏰</span>
@@ -125,7 +160,7 @@ export default function ContactSection() {
                   Office Hours
                 </strong>
                 <p className="text-sm text-slate-700 font-mono mt-1">
-                  <span className="placeholder-badge">{SCHOOL_INFO.officeHours}</span>
+                  <span className="placeholder-badge">{officeHours}</span>
                 </p>
               </div>
             </div>
@@ -138,15 +173,15 @@ export default function ContactSection() {
                 Location &amp; Map
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 mb-4">
-                The school is located in Khanatti village, Mudalgi Taluk. Parents and visitors are
+                {schoolName} is located at {address}. Parents and visitors are
                 requested to check office timings prior to in-person campus visits.
               </p>
 
-              {/* Embedded Google Map for Khanatti, Mudalgi Taluk */}
+              {/* Embedded Google Map */}
               <div className="w-full aspect-[16/9] bg-slate-100 rounded-lg border border-slate-300 overflow-hidden relative">
                 <iframe
-                  title="Khanatti, Mudalgi Taluk, Belagavi Location Map"
-                  src="https://www.google.com/maps?q=Khanatti,Mudalagi,Belagavi,Karnataka&output=embed"
+                  title={`${schoolName} Location Map`}
+                  src={mapEmbedUrl}
                   className="w-full h-full border-0"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
@@ -156,10 +191,10 @@ export default function ContactSection() {
 
             <div className="mt-6 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
               <span className="text-xs text-slate-500 font-mono">
-                Location: <span className="placeholder-badge">Khanatti, Mudalgi Taluk</span>
+                Location: <span className="placeholder-badge">{district}</span>
               </span>
               <a
-                href={SCHOOL_INFO.mapQueryUrl}
+                href={mapExternalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-bold text-brand-navy hover:text-brand-gold inline-flex items-center gap-1 transition"

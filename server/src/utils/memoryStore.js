@@ -4,12 +4,16 @@ const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
 const {
   KES_SCHOOL_ID,
   SVGS_MUNYAL_SCHOOL_ID,
+  SHRINIVAS_MUDALGI_SCHOOL_ID,
   DEFAULT_KES_SCHOOL,
   DEFAULT_SVGS_MUNYAL_SCHOOL,
+  DEFAULT_SHRINIVAS_SCHOOL,
+  buildShrinivasSiteContent,
 } = require('../config/seedDefaultTemplate');
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin';
 const MUNYAL_ADMIN_PASSWORD = process.env.MUNYAL_ADMIN_PASSWORD || 'admin123';
+const SHRINIVAS_ADMIN_PASSWORD = process.env.SHRINIVAS_ADMIN_PASSWORD || 'admin123';
 const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD || 'KesTeacher@5SCd-S8Qx-RHCm';
 const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD || 'prakash';
 
@@ -17,6 +21,7 @@ const memoryStore = {
   schools: [
     JSON.parse(JSON.stringify(DEFAULT_KES_SCHOOL)),
     JSON.parse(JSON.stringify(DEFAULT_SVGS_MUNYAL_SCHOOL)),
+    JSON.parse(JSON.stringify(DEFAULT_SHRINIVAS_SCHOOL)),
   ],
   users: [
     {
@@ -74,6 +79,21 @@ const memoryStore = {
       password: bcrypt.hashSync(MUNYAL_ADMIN_PASSWORD, 10),
       role: 'school_admin',
       phone: '+91 77957 70785',
+      assignedGrades: ['All Classes'],
+      isActive: true,
+      lastLogin: new Date(),
+      createdAt: new Date(),
+    },
+    {
+      _id: '672700000000000000000005',
+      schoolId: SHRINIVAS_MUDALGI_SCHOOL_ID,
+      fullName: 'Shri Shrinivas Office Admin',
+      email: 'admin@shrishrinivasmudalgi.edu',
+      passwordEnvKey: 'SHRINIVAS_ADMIN_PASSWORD',
+      plainPassword: SHRINIVAS_ADMIN_PASSWORD,
+      password: bcrypt.hashSync(SHRINIVAS_ADMIN_PASSWORD, 10),
+      role: 'school_admin',
+      phone: '+91 83342 04638',
       assignedGrades: ['All Classes'],
       isActive: true,
       lastLogin: new Date(),
@@ -143,6 +163,12 @@ const memoryStore = {
       ...item,
       _id: `${SVGS_MUNYAL_SCHOOL_ID}_sc_${idx}`,
       schoolId: SVGS_MUNYAL_SCHOOL_ID,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })),
+    ...buildShrinivasSiteContent(SHRINIVAS_MUDALGI_SCHOOL_ID).map((item, idx) => ({
+      ...item,
+      _id: `${SHRINIVAS_MUDALGI_SCHOOL_ID}_sc_${idx}`,
       createdAt: new Date(),
       updatedAt: new Date(),
     })),

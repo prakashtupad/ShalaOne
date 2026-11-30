@@ -17,6 +17,7 @@ const { DEFAULT_SITE_CONTENT } = require('../scripts/seedSiteContent');
 
 const KES_SCHOOL_ID = '672700000000000000000101';
 const SVGS_MUNYAL_SCHOOL_ID = '672700000000000000000102';
+const SHRINIVAS_MUDALGI_SCHOOL_ID = '672700000000000000000103';
 
 const DEFAULT_KES_CMS_CONTENT = {
   academicYear: '2026-2027',
@@ -171,6 +172,104 @@ const DEFAULT_SVGS_MUNYAL_SCHOOL = {
   },
 };
 
+function replaceSchoolStrings(text, map) {
+  if (!text || typeof text !== 'string') return text;
+  let out = text;
+  for (const [pattern, replacement] of map) {
+    out = out.replace(pattern, replacement);
+  }
+  return out;
+}
+
+const SHRINIVAS_TEXT_REPLACEMENTS = [
+  [/Khanatti Education Society['’]s Shri Siddharoodha English Medium School/gi, 'Shri Shrinivas School, Mudalgi'],
+  [/Shri Siddharoodha English Medium School,?\s*Khanatti/gi, 'Shri Shrinivas School, Mudalgi'],
+  [/Shri Siddharoodha English Medium School/gi, 'Shri Shrinivas School, Mudalgi'],
+  [/Khanatti Education Society\s*\(KES\)/gi, 'Shri Shrinivas Shikshana Mattu Grameenabhivruddi Sansthe (R)'],
+  [/Khanatti Education Society['’]?s?/gi, 'Shri Shrinivas Shikshana Mattu Grameenabhivruddi Sansthe (R)'],
+  [/Sadguru Shri Siddharoodha Swamiji/gi, 'academic excellence, discipline, and holistic CBSE education'],
+  [/Recognised by Govt\. of Karnataka \(KSEAB\)/gi, 'CBSE Curriculum (Nursery to Grade 10)'],
+  [/Nursery \| LKG \| UKG & Primary Classes/gi, 'Nursery to Grade 10 (CBSE English Medium)'],
+  [/Nursery \| LKG \| UKG & Primary/gi, 'Nursery to Grade 10 (CBSE)'],
+  [/KES Khanatti/gi, 'Shri Shrinivas School, Mudalgi'],
+  [/WELCOME TO KHANATTI/gi, 'WELCOME TO MUDALGI • ESTD. 2017'],
+  [/Khanatti/gi, 'Durga Nagar, Shivapur Road, Mudalgi'],
+  [/Sri Subhash Tuppad/gi, 'Management Committee'],
+  [/Sri Prakash Tuppad/gi, 'Academic Director'],
+  [/Sri Mahesh Tuppad/gi, 'Principal, Shri Shrinivas School'],
+];
+
+function buildShrinivasSiteContent(schoolId) {
+  return DEFAULT_SITE_CONTENT.map(({ _id, ...item }) => ({
+    ...item,
+    schoolId,
+    title: replaceSchoolStrings(item.title, SHRINIVAS_TEXT_REPLACEMENTS),
+    subtitle: replaceSchoolStrings(item.subtitle, SHRINIVAS_TEXT_REPLACEMENTS),
+    description: replaceSchoolStrings(item.description, SHRINIVAS_TEXT_REPLACEMENTS),
+    secondaryDescription: replaceSchoolStrings(
+      item.secondaryDescription,
+      SHRINIVAS_TEXT_REPLACEMENTS
+    ),
+    caption: replaceSchoolStrings(item.caption, SHRINIVAS_TEXT_REPLACEMENTS),
+    pillar1Description: replaceSchoolStrings(item.pillar1Description, SHRINIVAS_TEXT_REPLACEMENTS),
+    pillar2Description:
+      item.section === 'about_us'
+        ? 'Activity-based and child-centric CBSE learning, quiz competitions, competitive exam preparation, exhibitions, seminars, and sports.'
+        : replaceSchoolStrings(item.pillar2Description, SHRINIVAS_TEXT_REPLACEMENTS),
+    governanceTitle: replaceSchoolStrings(item.governanceTitle, SHRINIVAS_TEXT_REPLACEMENTS),
+    governanceSubtitle: replaceSchoolStrings(item.governanceSubtitle, SHRINIVAS_TEXT_REPLACEMENTS),
+  }));
+}
+
+const DEFAULT_SHRINIVAS_SCHOOL = {
+  _id: SHRINIVAS_MUDALGI_SCHOOL_ID,
+  schoolCode: 'SSS_MUDALGI',
+  slug: 'shri-shrinivas-mudalgi',
+  name: 'Shri Shrinivas School, Mudalgi',
+  nameKn: 'ಶ್ರೀ ಶ್ರೀನಿವಾಸ ಶಾಲೆ, ಮೂಡಲಗಿ',
+  societyName: 'Shri Shrinivas Shikshana Mattu Grameenabhivruddi Sansthe (R), Mudalagi',
+  regNo: 'CBSE • ESTD. 2017',
+  estdYear: '2017',
+  tagline: 'Aspiring Excellence • CBSE English Medium (Nursery to Grade 10)',
+  taglineKn: 'ಉತ್ಕೃಷ್ಟತೆಯ ಆಕಾಂಕ್ಷೆ • CBSE ಆಂಗ್ಲ ಮಾಧ್ಯಮ (ನರ್ಸರಿ ಯಿಂದ 10ನೇ ತರಗತಿ)',
+  address: 'Durga Nagar, Shivapur Hallur Road (Shivapur Road), Mudalgi - 591312, Belagavi, Karnataka',
+  district: 'Mudalgi, Belagavi',
+  phone: '+91 83342 04638',
+  whatsappNumber: '918334204638',
+  email: 'admin@shrishrinivasmudalgi.edu',
+  status: 'active',
+  plan: 'pro',
+  theme: {
+    primaryColor: '#1A365D',
+    accentColor: '#D97706',
+  },
+  branding: {
+    logoUrl: '/images/shri-shrinivas-logo.jpg',
+    sealUrl: '/images/shri-shrinivas-logo.jpg',
+    signatoryName: 'Principal / Authorized Signatory',
+    signatoryTitle: 'PRINCIPAL • SHRI SHRINIVAS SCHOOL, MUDALGI',
+    signatureSvgOrUrl: '',
+  },
+  cmsContent: {
+    ...cloneDefaultTemplateForSchool({
+      name: 'Shri Shrinivas School, Mudalgi',
+      nameKn: 'ಶ್ರೀ ಶ್ರೀನಿವಾಸ ಶಾಲೆ, ಮೂಡಲಗಿ',
+      societyName: 'Shri Shrinivas Shikshana Mattu Grameenabhivruddi Sansthe (R)',
+      district: 'Mudalgi',
+    }),
+    admissionClassesText: 'Nursery to Grade 10 (CBSE English Medium)',
+    announcementText:
+      'Admissions Open for 2026–27 (Nursery to Grade 10, CBSE) • Mon–Sat: 9:45 AM – 4:30 PM',
+    announcementTextKn: '2026–27 ನೇ ಸಾಲಿನ ಪ್ರವೇಶಾತಿಗಳು ಪ್ರಾರಂಭವಾಗಿವೆ (ನರ್ಸರಿ ಯಿಂದ 10ನೇ ತರಗತಿ, CBSE)',
+  },
+  siteSettings: {
+    enableBirthdayTicker: true,
+    enableBirthdayCampusCard: true,
+    customBirthdayWishTemplate:
+      'Wishing you joy, good health, and academic excellence from Shri Shrinivas School, Mudalgi! 🎂✨',
+  },
+};
+
 let platformSeeded = false;
 
 /**
@@ -233,6 +332,42 @@ async function ensurePlatformSeeded({ force = false } = {}) {
         assignedGrades: ['All Classes'],
         isActive: true,
       });
+    }
+
+    // 1c. Ensure Tenant #3 (Shri Shrinivas School, Mudalgi) exists
+    let shrinivasSchool = await School.findOne({
+      $or: [{ slug: 'shri-shrinivas-mudalgi' }, { schoolCode: 'SSS_MUDALGI' }],
+    });
+
+    if (!shrinivasSchool) {
+      shrinivasSchool = await School.create({
+        ...DEFAULT_SHRINIVAS_SCHOOL,
+        _id: new mongoose.Types.ObjectId(SHRINIVAS_MUDALGI_SCHOOL_ID),
+      });
+      console.log('[SeedPlatform] Registered Tenant #3: Shri Shrinivas School, Mudalgi (shri-shrinivas-mudalgi)');
+    }
+
+    const existingShrinivasAdmin = await User.findOne({
+      schoolId: shrinivasSchool._id,
+      email: 'admin@shrishrinivasmudalgi.edu',
+    });
+    if (!existingShrinivasAdmin) {
+      await User.create({
+        schoolId: shrinivasSchool._id,
+        fullName: 'Shri Shrinivas Office Admin',
+        email: 'admin@shrishrinivasmudalgi.edu',
+        password: process.env.SHRINIVAS_ADMIN_PASSWORD || 'admin123',
+        role: 'school_admin',
+        phone: shrinivasSchool.phone,
+        assignedGrades: ['All Classes'],
+        isActive: true,
+      });
+    }
+
+    const shrinivasCmsCount = await SiteContent.countDocuments({ schoolId: shrinivasSchool._id });
+    if (shrinivasCmsCount === 0) {
+      await SiteContent.insertMany(buildShrinivasSiteContent(shrinivasSchool._id));
+      console.log('[SeedPlatform] Seeded brand-replaced CMS content for Shri Shrinivas School, Mudalgi.');
     }
 
     // 2. Ensure Super Admin account exists (prakashtuppad@gmail.com / prakash)
@@ -321,9 +456,12 @@ async function ensurePlatformSeeded({ force = false } = {}) {
 module.exports = {
   KES_SCHOOL_ID,
   SVGS_MUNYAL_SCHOOL_ID,
+  SHRINIVAS_MUDALGI_SCHOOL_ID,
   DEFAULT_KES_CMS_CONTENT,
   DEFAULT_KES_SCHOOL,
   DEFAULT_SVGS_MUNYAL_SCHOOL,
+  DEFAULT_SHRINIVAS_SCHOOL,
+  buildShrinivasSiteContent,
   cloneDefaultTemplateForSchool,
   ensurePlatformSeeded,
 };

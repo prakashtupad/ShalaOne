@@ -85,17 +85,22 @@ export default function PortalLogin() {
   }, [location.search]);
 
   // Staff / Admin State (pre-populated with demo credentials for active tenant)
-  const [email, setEmail] = useState(() =>
-    slug === 'svgs-munyal' ? 'admin@svgsmunyal.edu' : 'admin@kes.com'
-  );
+  const [email, setEmail] = useState(() => {
+    if (slug === 'svgs-munyal') return 'admin@svgsmunyal.edu';
+    if (slug === 'shri-shrinivas-mudalgi') return 'admin@shrishrinivasmudalgi.edu';
+    return 'admin@kes.com';
+  });
   const [password, setPassword] = useState(() =>
-    slug === 'svgs-munyal' ? 'admin123' : 'admin'
+    slug === 'svgs-munyal' || slug === 'shri-shrinivas-mudalgi' ? 'admin123' : 'admin'
   );
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (slug === 'svgs-munyal') {
       setEmail('admin@svgsmunyal.edu');
+      setPassword('admin123');
+    } else if (slug === 'shri-shrinivas-mudalgi') {
+      setEmail('admin@shrishrinivasmudalgi.edu');
       setPassword('admin123');
     } else if (slug === 'kes-khanatti') {
       setEmail('admin@kes.com');
@@ -176,6 +181,14 @@ export default function PortalLogin() {
   const activeHighlights =
     loginMode === 'parent' ? PARENT_HIGHLIGHTS : STAFF_HIGHLIGHTS;
 
+  const schoolWebsitePath = location.pathname.startsWith('/s/') ? `/s/${slug}` : '/';
+  const displayLogo = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl;
+  const displaySociety = school?.societyName || t('common.societyName');
+  const displaySchoolName = school?.name || t('common.schoolName');
+  const displayRegNo = school?.regNo || SCHOOL_INFO.registrationNo;
+  const displayAddress = school?.address || 'Khanatti, Mudalgi Taluk, Belagavi Dist – 591312';
+  const displayPhone = school?.phone || SCHOOL_INFO.phone;
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0B1B33] via-[#13294B] to-[#1A365D] flex flex-col justify-between pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:py-8 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Subtle Ambient Decorative Glows */}
@@ -191,7 +204,7 @@ export default function PortalLogin() {
       {/* Top Return Bar + Language Toggle */}
       <div className="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 z-10">
         <Link
-          to="/"
+          to={schoolWebsitePath}
           className="inline-flex items-center gap-2 text-brand-goldSoft hover:text-white font-semibold transition"
         >
           <Home className="w-4 h-4 text-brand-gold" />
@@ -200,7 +213,7 @@ export default function PortalLogin() {
         <div className="flex items-center gap-3">
           <LanguageToggle variant="dark" />
           <span className="hidden sm:inline font-mono text-[11px] text-slate-400">
-            {SCHOOL_INFO.registrationNo}
+            {displayRegNo}
           </span>
         </div>
       </div>
@@ -211,16 +224,16 @@ export default function PortalLogin() {
         <div className="lg:col-span-6 text-white space-y-5 sm:space-y-6">
           <div className="flex items-center gap-3.5 sm:gap-4">
             <img
-              src={SCHOOL_INFO.logoUrl}
-              alt="Shri Siddharoodha EMS Logo"
+              src={displayLogo}
+              alt={`${displaySchoolName} Logo`}
               className="w-14 h-14 sm:w-[70px] sm:h-[70px] rounded-full object-contain border-2 border-[#D97706] bg-white p-0.5 shadow-xl flex-shrink-0"
             />
             <div>
               <span className="text-[10px] sm:text-[11px] uppercase tracking-widest text-[#F59E0B] font-bold block">
-                {t('common.societyName')}
+                {displaySociety}
               </span>
               <h1 className="text-lg sm:text-2xl lg:text-[26px] font-serif font-bold text-white leading-snug mt-0.5">
-                {t('common.schoolName')}
+                {displaySchoolName}
               </h1>
               <span className="text-xs text-slate-300 block mt-0.5">
                 {loginMode === 'parent' ? t('auth.parentHeroSub') : t('auth.staffHeroSub')}
@@ -258,7 +271,7 @@ export default function PortalLogin() {
           <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-400 pt-1">
             <MapPin className="w-3.5 h-3.5 text-[#D97706] flex-shrink-0" />
             <span>
-              Khanatti, Mudalgi Taluk, Belagavi Dist – 591312 • Helpdesk: {SCHOOL_INFO.phone}
+              {displayAddress} • Helpdesk: {displayPhone}
             </span>
           </div>
         </div>
@@ -486,7 +499,7 @@ export default function PortalLogin() {
             <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
               <span>{t('auth.protectedJwt')}</span>
               <span className="font-semibold text-[#1A365D]">
-                {t('auth.desk')}: {SCHOOL_INFO.phone}
+                {t('auth.desk')}: {displayPhone}
               </span>
             </div>
           </div>
@@ -495,7 +508,7 @@ export default function PortalLogin() {
 
       {/* Footer Note */}
       <div className="max-w-5xl w-full mx-auto text-center text-[11px] text-slate-400 z-10">
-        © {new Date().getFullYear()} {SCHOOL_INFO.societyName} • {SCHOOL_INFO.schoolName}, Khanatti
+        © {new Date().getFullYear()} {displaySociety} • {displaySchoolName}
       </div>
 
       {/* Native Mobile Bottom Tab Bar (matches public home app shell on mobile) */}

@@ -11,6 +11,16 @@ export default function Footer() {
   const portalLoginTo = location.pathname.startsWith('/s/')
     ? `/s/${slug}/portal/login`
     : '/portal/login';
+  const isKes = !slug || slug === 'kes-khanatti';
+  const phoneDisplay = school?.phone || SCHOOL_INFO.phoneDisplay;
+  const phoneDigits = String(phoneDisplay).replace(/[^0-9+]/g, '');
+  const phoneHref = phoneDigits ? `tel:${phoneDigits}` : SCHOOL_INFO.phoneHref;
+  const email = school?.email || SCHOOL_INFO.email;
+  const officeHours =
+    school?.cmsContent?.officeHours ||
+    (slug === 'shri-shrinivas-mudalgi'
+      ? 'Mon–Sat: 9:45 AM – 4:30 PM'
+      : SCHOOL_INFO.officeHours);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -89,7 +99,7 @@ export default function Footer() {
               </li>
               <li className="pt-1">
                 <Link
-                  to="/portal/login"
+                  to={portalLoginTo}
                   className="inline-flex items-center gap-1.5 text-brand-goldSoft hover:text-brand-gold font-semibold transition"
                 >
                   <span>🔒 {t('nav.portalLogin')}</span>
@@ -106,45 +116,49 @@ export default function Footer() {
             <p className="text-xs text-slate-300">
               Phone:{' '}
               <a
-                href={SCHOOL_INFO.phoneHref}
+                href={phoneHref}
                 className="placeholder-badge hover:border-white transition"
               >
-                {SCHOOL_INFO.phoneDisplay}
+                {phoneDisplay}
               </a>
             </p>
             <p className="text-xs text-slate-300">
               Email:{' '}
               <a
-                href={`mailto:${SCHOOL_INFO.email}`}
+                href={`mailto:${email}`}
                 className="placeholder-badge hover:border-white transition"
               >
-                {SCHOOL_INFO.email}
+                {email}
               </a>
             </p>
+            {isKes && (
+              <>
+                <p className="text-xs text-slate-300">
+                  Instagram:{' '}
+                  <a
+                    href={SCHOOL_INFO.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="placeholder-badge hover:border-white transition"
+                  >
+                    {SCHOOL_INFO.instagramHandle}
+                  </a>
+                </p>
+                <p className="text-xs text-slate-300">
+                  Facebook:{' '}
+                  <a
+                    href={SCHOOL_INFO.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="placeholder-badge hover:border-white transition"
+                  >
+                    Khanatti Education Society
+                  </a>
+                </p>
+              </>
+            )}
             <p className="text-xs text-slate-300">
-              Instagram:{' '}
-              <a
-                href={SCHOOL_INFO.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="placeholder-badge hover:border-white transition"
-              >
-                {SCHOOL_INFO.instagramHandle}
-              </a>
-            </p>
-            <p className="text-xs text-slate-300">
-              Facebook:{' '}
-              <a
-                href={SCHOOL_INFO.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="placeholder-badge hover:border-white transition"
-              >
-                Khanatti Education Society
-              </a>
-            </p>
-            <p className="text-xs text-slate-300">
-              Office Hours: <span className="placeholder-badge">{SCHOOL_INFO.officeHours}</span>
+              Office Hours: <span className="placeholder-badge">{officeHours}</span>
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-2">
               <a
@@ -153,22 +167,26 @@ export default function Footer() {
               >
                 Enquire About Admission
               </a>
-              <a
-                href={SCHOOL_INFO.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white font-semibold px-2.5 py-1.5 rounded text-xs border border-white/20 transition"
-              >
-                <span>Instagram</span>
-              </a>
-              <a
-                href={SCHOOL_INFO.facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white font-semibold px-2.5 py-1.5 rounded text-xs border border-white/20 transition"
-              >
-                <span>Facebook</span>
-              </a>
+              {isKes && (
+                <>
+                  <a
+                    href={SCHOOL_INFO.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white font-semibold px-2.5 py-1.5 rounded text-xs border border-white/20 transition"
+                  >
+                    <span>Instagram</span>
+                  </a>
+                  <a
+                    href={SCHOOL_INFO.facebookUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white font-semibold px-2.5 py-1.5 rounded text-xs border border-white/20 transition"
+                  >
+                    <span>Facebook</span>
+                  </a>
+                </>
+              )}
             </div>
           </div>
         </div>
