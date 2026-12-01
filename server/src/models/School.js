@@ -131,6 +131,8 @@ const SchoolSchema = new mongoose.Schema(
     branding: {
       logoUrl: { type: String, default: '/images/logo.jpg' },
       sealUrl: { type: String, default: '/images/logo.jpg' },
+      portalLabel: { type: String, default: '', trim: true },
+      portalLabelKn: { type: String, default: '', trim: true },
       signatoryName: { type: String, default: 'Mahesh Tuppad' },
       signatoryTitle: { type: String, default: 'CHAIRMAN / AUTHORIZED SIGNATORY' },
       signatureSvgOrUrl: { type: String, default: '' },

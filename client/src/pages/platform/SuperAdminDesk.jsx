@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { resetToDefaultTheme, DEFAULT_SHALAONE_THEME } from '../../utils/tenantTheme';
+import { writeTenantCache } from '../../utils/tenantCache';
 import SchoolThemePicker from '../../components/superadmin/SchoolThemePicker';
 import BackToTopButton from '../../components/BackToTopButton';
 
@@ -138,6 +139,9 @@ export default function SuperAdminDesk() {
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.message || 'Failed to update school.');
+      }
+      if (json.data?.slug) {
+        writeTenantCache(json.data.slug, 'tenant', json.data);
       }
       setSuccessBanner(`Updated "${json.data.name}" brand theme & settings.`);
       setEditingSchool(null);

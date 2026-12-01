@@ -230,7 +230,7 @@ export const translations = {
         'Unified family portal to switch between enrolled siblings, print official fee receipts, view daily classroom homework, and download report cards.',
     },
     portal: {
-      staffPortalTitle: 'KES Staff Portal',
+      staffPortalTitle: 'Staff & ERP Portal',
       menu: 'Menu',
       officeHelpdesk: 'Office Helpdesk',
       overview: 'Overview',
@@ -718,7 +718,7 @@ export const translations = {
         'ನಿಮ್ಮ ಎಲ್ಲಾ ಮಕ್ಕಳ ವಿವರ, ಅಧಿಕೃತ ಶುಲ್ಕದ ರಸೀದಿಗಳು, ದೈನಂದಿನ ಮನೆಗೆಲಸ ಮತ್ತು ಡಿಜಿಟಲ್ ಅಂಕಪಟ್ಟಿಗಳನ್ನು ನೋಡಲು ಏಕೀಕೃತ ಕುಟುಂಬ ಪೋರ್ಟಲ್.',
     },
     portal: {
-      staffPortalTitle: 'KES ಸಿಬ್ಬಂದಿ ಪೋರ್ಟಲ್',
+      staffPortalTitle: 'ಸಿಬ್ಬಂದಿ ಮತ್ತು ERP ಪೋರ್ಟಲ್',
       menu: 'ಮೆನು',
       officeHelpdesk: 'ಕಚೇರಿ ಸಹಾಯವಾಣಿ',
       overview: 'ಅವಲೋಕನ (Overview)',

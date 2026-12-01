@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   AlertCircle,
   SlidersHorizontal,
+  Upload,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant, applyTenantTheme } from '../../context/TenantContext';
@@ -71,6 +72,8 @@ export default function SchoolCmsEditor() {
     branding: {
       logoUrl: school?.branding?.logoUrl || '/images/logo.jpg',
       sealUrl: school?.branding?.sealUrl || '/images/logo.jpg',
+      portalLabel: school?.branding?.portalLabel || '',
+      portalLabelKn: school?.branding?.portalLabelKn || '',
       signatoryName: school?.branding?.signatoryName || 'Authorized Signatory',
       signatoryTitle: school?.branding?.signatoryTitle || 'CHAIRMAN / PRINCIPAL',
     },
@@ -98,6 +101,8 @@ export default function SchoolCmsEditor() {
       branding: {
         logoUrl: school.branding?.logoUrl || '/images/logo.jpg',
         sealUrl: school.branding?.sealUrl || '/images/logo.jpg',
+        portalLabel: school.branding?.portalLabel || '',
+        portalLabelKn: school.branding?.portalLabelKn || '',
         signatoryName: school.branding?.signatoryName || 'Authorized Signatory',
         signatoryTitle: school.branding?.signatoryTitle || 'CHAIRMAN / PRINCIPAL',
       },
@@ -491,45 +496,143 @@ export default function SchoolCmsEditor() {
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                 <h3 className="text-sm font-bold text-brand-navy flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-brand-gold" />
-                  Official Digital Seal &amp; Signatory
+                  School Logo, Portal Header Text &amp; Official Seal
                 </h3>
-                <div className="grid grid-cols-1 gap-2.5">
-                  <input
-                    type="text"
-                    value={form.branding.logoUrl}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        branding: { ...p.branding, logoUrl: e.target.value },
-                      }))
-                    }
-                    placeholder="School Crest Logo URL (/images/logo.jpg)"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
-                  <input
-                    type="text"
-                    value={form.branding.signatoryName}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        branding: { ...p.branding, signatoryName: e.target.value },
-                      }))
-                    }
-                    placeholder="Authorized Signatory Name"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
-                  <input
-                    type="text"
-                    value={form.branding.signatoryTitle}
-                    onChange={(e) =>
-                      setForm((p) => ({
-                        ...p,
-                        branding: { ...p.branding, signatoryTitle: e.target.value },
-                      }))
-                    }
-                    placeholder="Signatory Title (e.g. CHAIRMAN / PRINCIPAL)"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
-                  />
+                <div className="grid grid-cols-1 gap-3">
+                  {/* School Logo Preview + Upload + URL */}
+                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-slate-200">
+                    <img
+                      src={form.branding.logoUrl || '/images/logo.jpg'}
+                      alt="School Logo Preview"
+                      className="w-12 h-12 rounded-full object-contain border-2 border-brand-gold bg-white p-0.5 flex-shrink-0"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-navy hover:bg-brand-navyDark text-white text-[11px] font-semibold cursor-pointer transition">
+                          <Upload className="w-3.5 h-3.5 text-brand-gold" />
+                          <span>Upload Logo</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const img = new Image();
+                                img.onload = () => {
+                                  const maxDim = 320;
+                                  const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                                  const canvas = document.createElement('canvas');
+                                  canvas.width = Math.round(img.width * scale);
+                                  canvas.height = Math.round(img.height * scale);
+                                  const ctx = canvas.getContext('2d');
+                                  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                  const dataUrl = canvas.toDataURL('image/webp', 0.88);
+                                  setForm((p) => ({
+                                    ...p,
+                                    branding: { ...p.branding, logoUrl: dataUrl, sealUrl: dataUrl },
+                                  }));
+                                };
+                                img.src = reader.result;
+                              };
+                              reader.readAsDataURL(file);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <span className="text-[10px] text-slate-500">PNG / JPG / WebP</span>
+                      </div>
+                      <input
+                        type="text"
+                        value={form.branding.logoUrl}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            branding: { ...p.branding, logoUrl: e.target.value },
+                          }))
+                        }
+                        placeholder="School Crest Logo URL (/images/logo.jpg)"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Portal Header Top Label (EN & KN) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Portal Header Text (English)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.branding.portalLabel}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            branding: { ...p.branding, portalLabel: e.target.value },
+                          }))
+                        }
+                        placeholder="e.g. Staff & ERP Portal"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Portal Header Text (ಕನ್ನಡ)
+                      </label>
+                      <input
+                        type="text"
+                        value={form.branding.portalLabelKn}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            branding: { ...p.branding, portalLabelKn: e.target.value },
+                          }))
+                        }
+                        placeholder="ಉದಾ: ಸಿಬ್ಬಂದಿ ಮತ್ತು ERP ಪೋರ್ಟಲ್"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Authorized Signatory Name
+                      </label>
+                      <input
+                        type="text"
+                        value={form.branding.signatoryName}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            branding: { ...p.branding, signatoryName: e.target.value },
+                          }))
+                        }
+                        placeholder="Authorized Signatory Name"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Signatory Title
+                      </label>
+                      <input
+                        type="text"
+                        value={form.branding.signatoryTitle}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            branding: { ...p.branding, signatoryTitle: e.target.value },
+                          }))
+                        }
+                        placeholder="Signatory Title (e.g. CHAIRMAN / PRINCIPAL)"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

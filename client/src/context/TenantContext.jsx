@@ -3,8 +3,6 @@ import { useParams } from 'react-router-dom';
 import {
   readTenantCache,
   writeTenantCache,
-  isTenantCacheFresh,
-  DEFAULT_TENANT_TTL_MS,
 } from '../utils/tenantCache';
 import { applyTenantTheme, resetToDefaultTheme } from '../utils/tenantTheme';
 
@@ -117,19 +115,15 @@ export function TenantProvider({ children, overrideSlug }) {
       if (typeof document !== 'undefined') {
         document.title = `${cached.name} | ShalaOne`;
       }
-      if (!forceRefresh && isTenantCacheFresh(slug, 'tenant', DEFAULT_TENANT_TTL_MS)) {
-        return;
-      }
     } else {
       setLoading(true);
     }
     setError('');
     try {
-      const fetchOpts = forceRefresh ? { cache: 'no-store' } : {};
       const url = forceRefresh
         ? `/api/public/s/${encodeURIComponent(slug)}?_t=${Date.now()}`
         : `/api/public/s/${encodeURIComponent(slug)}`;
-      const res = await fetch(url, fetchOpts);
+      const res = await fetch(url, { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok || !json.success || !json.data) {
         throw new Error(json.message || 'School portal not found.');
@@ -153,6 +147,18 @@ export function TenantProvider({ children, overrideSlug }) {
   }, [slug]);
 
   const refreshTenant = useCallback(() => fetchTenant(true), [fetchTenant]);
+
+  // Keep CSS variables synced whenever school.theme updates from any source
+  useEffect(() => {
+    if (school?.theme) {
+      applyTenantTheme(school.theme);
+    }
+  }, [
+    school?.theme?.primaryColor,
+    school?.theme?.accentColor,
+    school?.theme?.surfaceTint,
+    school?.theme?.headerStyle,
+  ]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

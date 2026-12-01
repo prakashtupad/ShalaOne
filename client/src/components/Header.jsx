@@ -58,16 +58,20 @@ export default function Header() {
             className="w-9 h-9 md:w-12 md:h-12 xl:w-13 xl:h-13 rounded-full object-contain border-2 border-brand-gold shadow-sm flex-shrink-0 bg-white p-0.5"
           />
           <div className="min-w-0">
-            <div className="hidden md:flex items-center gap-1.5 whitespace-nowrap">
-              <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
-                {school?.societyName || t('common.societyName')}
-              </span>
-              {(school?.regNo || SCHOOL_INFO.registrationNo) && (
-                <span className="hidden sm:inline-block text-[9px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 whitespace-nowrap">
-                  {school?.regNo || SCHOOL_INFO.registrationNo}
-                </span>
-              )}
-            </div>
+            {(school ? Boolean(school.societyName?.trim() || school.regNo?.trim()) : true) && (
+              <div className="hidden md:flex items-center gap-1.5 whitespace-nowrap">
+                {(school ? school.societyName?.trim() : t('common.societyName')) && (
+                  <span className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-slate-500 truncate">
+                    {school ? school.societyName.trim() : t('common.societyName')}
+                  </span>
+                )}
+                {(school ? school.regNo?.trim() : SCHOOL_INFO.registrationNo) && (
+                  <span className="hidden sm:inline-block text-[9px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200 whitespace-nowrap">
+                    {school ? school.regNo.trim() : SCHOOL_INFO.registrationNo}
+                  </span>
+                )}
+              </div>
+            )}
             <h1
               className={`text-[11px] sm:text-sm md:text-base xl:text-[17px] font-bold leading-tight sm:leading-snug font-serif transition whitespace-normal sm:whitespace-nowrap ${
                 !isPortalRoute

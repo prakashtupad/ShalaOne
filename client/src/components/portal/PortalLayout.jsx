@@ -204,7 +204,11 @@ export default function PortalLayout() {
               <div className="min-w-0 flex-1">
                 <div className="hidden sm:flex items-center gap-1.5">
                   <span className="text-[10px] uppercase tracking-wider text-brand-gold font-bold truncate">
-                    {t('portal.staffPortalTitle')}
+                    {language === 'kn'
+                      ? school?.branding?.portalLabelKn?.trim() ||
+                        school?.branding?.portalLabel?.trim() ||
+                        t('portal.staffPortalTitle')
+                      : school?.branding?.portalLabel?.trim() || t('portal.staffPortalTitle')}
                   </span>
                 </div>
                 <h1 className="text-[10.5px] sm:text-sm md:text-base font-serif font-bold text-white leading-tight line-clamp-2 sm:line-clamp-none sm:truncate">

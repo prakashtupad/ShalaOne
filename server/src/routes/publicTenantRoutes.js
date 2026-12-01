@@ -71,7 +71,7 @@ router.get('/schools', async (req, res) => {
  * Returns full public school configuration, theme, branding, and CMS content.
  */
 router.get('/s/:slug', resolvePublicTenant, (req, res) => {
-  res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
   return res.status(200).json({
     success: true,
     data: req.school,
@@ -79,7 +79,7 @@ router.get('/s/:slug', resolvePublicTenant, (req, res) => {
 });
 
 router.get('/schools/:slug', resolvePublicTenant, (req, res) => {
-  res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
+  res.set('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=30');
   return res.status(200).json({
     success: true,
     data: req.school,
