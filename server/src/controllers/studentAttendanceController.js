@@ -334,10 +334,12 @@ exports.markBulkAttendance = async (req, res) => {
           };
         });
 
+      const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
       const savedSheet = await StudentAttendance.findOneAndUpdate(
-        { date: cleanDate, grade: cleanGrade, section: cleanSection },
+        { schoolId, date: cleanDate, grade: cleanGrade, section: cleanSection },
         {
           $set: {
+            schoolId,
             date: cleanDate,
             academicYear,
             grade: cleanGrade,
@@ -474,7 +476,9 @@ exports.markAbsenteeAlertSent = async (req, res) => {
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected) {
+      const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
       const query = {
+        schoolId,
         date: cleanDate,
         'records.studentId': mongoose.Types.ObjectId.isValid(studentId)
           ? new mongoose.Types.ObjectId(studentId)

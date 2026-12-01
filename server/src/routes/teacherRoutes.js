@@ -146,10 +146,11 @@ router.put('/homework/:id', async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      const hw = await Homework.findById(id);
+      const hw = await Homework.findOne({ _id: id, schoolId });
       if (!hw) {
         return res.status(404).json({
           success: false,
@@ -224,10 +225,11 @@ router.put('/homework/:id', async (req, res) => {
 router.delete('/homework/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      const hw = await Homework.findById(id);
+      const hw = await Homework.findOne({ _id: id, schoolId });
       if (!hw) {
         return res.status(404).json({
           success: false,

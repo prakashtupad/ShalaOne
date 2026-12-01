@@ -183,13 +183,14 @@ router.patch('/enquiries/:id', async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
       const updateData = {};
       if (status) updateData.status = status;
       if (typeof internalNotes === 'string') updateData.internalNotes = internalNotes.trim();
 
-      const updated = await Enquiry.findByIdAndUpdate(id, updateData, {
+      const updated = await Enquiry.findOneAndUpdate({ _id: id, schoolId }, updateData, {
         new: true,
         runValidators: true,
       }).select('+internalNotes');
@@ -256,9 +257,11 @@ router.post('/notices', async (req, res) => {
       });
     }
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
       const notice = await Notice.create({
+        schoolId,
         title: String(title).trim(),
         category,
         content: String(content).trim(),
@@ -277,6 +280,7 @@ router.post('/notices', async (req, res) => {
 
     const newMemNotice = {
       _id: new mongoose.Types.ObjectId().toString(),
+      schoolId,
       title: String(title).trim(),
       category,
       content: String(content).trim(),
@@ -335,10 +339,11 @@ router.put('/notices/:id', async (req, res) => {
     const cleanIssuedBy = String(issuedBy || 'Office Desk').trim();
     const statusLabel = `Notice for: ${cleanAudience}`;
 
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      const updated = await Notice.findByIdAndUpdate(
-        id,
+      const updated = await Notice.findOneAndUpdate(
+        { _id: id, schoolId },
         {
           title: cleanTitle,
           category,
@@ -403,10 +408,11 @@ router.put('/notices/:id', async (req, res) => {
 router.delete('/notices/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
 
     if (dbStatus.isConnected && mongoose.Types.ObjectId.isValid(id)) {
-      await Notice.findByIdAndDelete(id);
+      await Notice.findOneAndDelete({ _id: id, schoolId });
     }
 
     const idx = memoryStore.notices.findIndex((n) => String(n._id) === String(id));

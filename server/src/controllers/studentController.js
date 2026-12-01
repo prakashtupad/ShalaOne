@@ -827,12 +827,15 @@ exports.updateStudent = async (req, res) => {
       updatePayload.schoolTransportOptIn !== undefined ||
       explicitTuitionFee !== undefined;
 
-    // Never allow accidental overwrite of feeDetails from profile edit payload
+    // Never allow accidental overwrite of feeDetails or schoolId from profile edit payload
     delete updatePayload.feeDetails;
+    delete updatePayload.schoolId;
+
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
 
     if (dbStatus.isConnected) {
       if (hasTransportUpdate) {
-        const existingDoc = await Student.findById(id).lean();
+        const existingDoc = await Student.findOne({ _id: id, schoolId }).lean();
         if (!existingDoc) {
           return res.status(404).json({
             success: false,
@@ -857,7 +860,7 @@ exports.updateStudent = async (req, res) => {
         );
       }
 
-      const student = await Student.findByIdAndUpdate(id, updatePayload, {
+      const student = await Student.findOneAndUpdate({ _id: id, schoolId }, updatePayload, {
         new: true,
         runValidators: true,
       });
