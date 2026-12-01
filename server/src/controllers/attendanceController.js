@@ -66,6 +66,7 @@ const isLateCheckIn = (checkInDate) => {
  */
 const clockIn = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const now = new Date();
     const { dateKey, utcDate } = parseDateInfo(now);
     const autoStatus = isLateCheckIn(now) ? 'Late' : 'Present';
@@ -75,6 +76,7 @@ const clockIn = async (req, res) => {
 
     if (dbStatus.isConnected) {
       let record = await Attendance.findOne({
+        schoolId,
         staff: req.user._id,
         date: utcDate,
       });
@@ -89,6 +91,7 @@ const clockIn = async (req, res) => {
 
       if (!record) {
         record = new Attendance({
+          schoolId,
           staff: req.user._id,
           date: utcDate,
           dateKey,
@@ -99,6 +102,7 @@ const clockIn = async (req, res) => {
           dailyNotes: dailyNotes ? String(dailyNotes).trim().slice(0, 300) : '',
         });
       } else {
+        if (!record.schoolId) record.schoolId = schoolId;
         record.checkInTime = now;
         record.dateKey = dateKey;
         if (record.status === 'Absent' || !record.status) {
@@ -182,6 +186,7 @@ const clockIn = async (req, res) => {
  */
 const clockOut = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const now = new Date();
     const { dateKey, utcDate } = parseDateInfo(now);
     const { periodsCovered, workType, dailyNotes } = req.body || {};
@@ -190,6 +195,7 @@ const clockOut = async (req, res) => {
 
     if (dbStatus.isConnected) {
       const record = await Attendance.findOne({
+        schoolId,
         staff: req.user._id,
         date: utcDate,
       });
@@ -201,6 +207,7 @@ const clockOut = async (req, res) => {
         });
       }
 
+      if (!record.schoolId) record.schoolId = schoolId;
       record.checkOutTime = now;
       record.totalHours = calculateWorkingHours(record.checkInTime, now);
 
@@ -262,6 +269,7 @@ const clockOut = async (req, res) => {
  */
 const logDailyActivity = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const {
       date,
       periodsCovered,
@@ -276,12 +284,14 @@ const logDailyActivity = async (req, res) => {
 
     if (dbStatus.isConnected) {
       let record = await Attendance.findOne({
+        schoolId,
         staff: req.user._id,
         date: utcDate,
       });
 
       if (!record) {
         record = new Attendance({
+          schoolId,
           staff: req.user._id,
           date: utcDate,
           dateKey,
@@ -292,6 +302,7 @@ const logDailyActivity = async (req, res) => {
           leaveReason: leaveReason ? String(leaveReason).trim().slice(0, 300) : '',
         });
       } else {
+        if (!record.schoolId) record.schoolId = schoolId;
         if (typeof periodsCovered !== 'undefined') {
           record.periodsCovered = Math.max(0, Math.min(12, Number(periodsCovered) || 0));
         }
@@ -576,6 +587,7 @@ const getAdminDailyRegister = async (req, res) => {
  */
 const adminManualUpdate = async (req, res) => {
   try {
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
     const {
       staffId,
       date,
@@ -607,12 +619,14 @@ const adminManualUpdate = async (req, res) => {
 
     if (dbStatus.isConnected) {
       let record = await Attendance.findOne({
+        schoolId,
         staff: staffId,
         date: utcDate,
       });
 
       if (!record) {
         record = new Attendance({
+          schoolId,
           staff: staffId,
           date: utcDate,
           dateKey,
@@ -626,6 +640,7 @@ const adminManualUpdate = async (req, res) => {
             ['Present', 'Late', 'Half Day'].includes(status) ? new Date() : null,
         });
       } else {
+        if (!record.schoolId) record.schoolId = schoolId;
         if (status) record.status = status;
         if (workType) record.workType = workType;
         if (typeof periodsCovered === 'number') record.periodsCovered = periodsCovered;
