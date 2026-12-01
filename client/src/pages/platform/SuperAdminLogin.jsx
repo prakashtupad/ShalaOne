@@ -39,8 +39,8 @@ const PLATFORM_HIGHLIGHTS = [
 export default function SuperAdminLogin() {
   const navigate = useNavigate();
   const { login, user, isAuthenticated } = useAuth();
-  const [email, setEmail] = useState('prakashtuppad@gmail.com');
-  const [password, setPassword] = useState('prakash');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);

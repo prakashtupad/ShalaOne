@@ -84,14 +84,14 @@ export default function PortalLogin() {
     }
   }, [location.search]);
 
-  // Staff / Admin State (pre-populated with demo credentials for active tenant)
+  // Staff / Admin State (only pre-populated for demo schools; blank for live schools like KES Khanatti)
   const [email, setEmail] = useState(() => {
     if (slug === 'svgs-munyal') return 'admin@svgsmunyal.edu';
     if (slug === 'shri-shrinivas-mudalgi') return 'admin@shrishrinivasmudalgi.edu';
-    return 'admin@kes.com';
+    return '';
   });
   const [password, setPassword] = useState(() =>
-    slug === 'svgs-munyal' || slug === 'shri-shrinivas-mudalgi' ? 'admin123' : 'admin'
+    slug === 'svgs-munyal' || slug === 'shri-shrinivas-mudalgi' ? 'admin123' : ''
   );
   const [showPassword, setShowPassword] = useState(false);
 
@@ -102,9 +102,9 @@ export default function PortalLogin() {
     } else if (slug === 'shri-shrinivas-mudalgi') {
       setEmail('admin@shrishrinivasmudalgi.edu');
       setPassword('admin123');
-    } else if (slug === 'kes-khanatti') {
-      setEmail('admin@kes.com');
-      setPassword('admin');
+    } else {
+      setEmail('');
+      setPassword('');
     }
   }, [slug]);
 
