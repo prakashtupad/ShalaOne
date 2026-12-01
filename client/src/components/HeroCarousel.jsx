@@ -3,7 +3,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
 import { useTenant } from '../context/TenantContext';
-import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
+import {
+  readTenantCache,
+  readTenantCacheAsync,
+  writeTenantCache,
+  isTenantCacheFresh,
+} from '../utils/tenantCache';
 
 const DEFAULT_SLIDES = [
   {
@@ -115,38 +120,47 @@ export default function HeroCarousel() {
 
   useEffect(() => {
     let active = true;
-    let networkResolved = false;
+    const fetchRemote = () => {
+      const headers = slug ? { 'x-school-slug': slug } : {};
+      const qs = slug ? `section=hero_carousel&school=${encodeURIComponent(slug)}` : 'section=hero_carousel';
+      fetch(`/api/v1/content?${qs}`, { headers })
+        .then((res) => res.json())
+        .then((data) => {
+          const remoteSlides = data.data || data.items || [];
+          if (active && data && data.success !== false && remoteSlides.length > 0) {
+            setSlides(remoteSlides);
+            writeTenantCache(slug, 'hero_carousel', remoteSlides);
+            setCurrentSlide(0);
+          } else if (active && isKes) {
+            setSlides(DEFAULT_SLIDES);
+          }
+        })
+        .catch(() => {
+          if (active && isKes) setSlides(DEFAULT_SLIDES);
+        });
+    };
+
     const syncCached = readTenantCache(slug, 'hero_carousel');
     if (Array.isArray(syncCached) && syncCached.length > 0) {
       setSlides(syncCached);
       setCurrentSlide(0);
+      if (isTenantCacheFresh(slug, 'hero_carousel')) {
+        return () => { active = false; };
+      }
+      fetchRemote();
     } else {
       setSlides([]);
       readTenantCacheAsync(slug, 'hero_carousel').then((idbCached) => {
-        if (active && !networkResolved && Array.isArray(idbCached) && idbCached.length > 0) {
+        if (!active) return;
+        if (Array.isArray(idbCached) && idbCached.length > 0) {
           setSlides(idbCached);
           setCurrentSlide(0);
+          if (isTenantCacheFresh(slug, 'hero_carousel')) return;
         }
+        fetchRemote();
       });
     }
-    const headers = slug ? { 'x-school-slug': slug } : {};
-    fetch('/api/v1/content?section=hero_carousel', { headers, cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        const remoteSlides = data.data || data.items || [];
-        if (active && data && data.success !== false && remoteSlides.length > 0) {
-          networkResolved = true;
-          setSlides(remoteSlides);
-          writeTenantCache(slug, 'hero_carousel', remoteSlides);
-          setCurrentSlide(0);
-        } else if (active && isKes) {
-          networkResolved = true;
-          setSlides(DEFAULT_SLIDES);
-        }
-      })
-      .catch(() => {
-        if (active && isKes) setSlides(DEFAULT_SLIDES);
-      });
+
     return () => {
       active = false;
     };

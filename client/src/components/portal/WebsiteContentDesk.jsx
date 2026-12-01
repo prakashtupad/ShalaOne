@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTenant } from '../../context/TenantContext';
+import { clearTenantCache } from '../../utils/tenantCache';
 
 const BUILTIN_IMAGES = [
   { label: 'Founder (Sri Subhash Tuppad)', url: '/images/leadership/founder-subhash-tuppad.jpg' },
@@ -63,6 +65,7 @@ const INITIAL_FORM = {
 export default function WebsiteContentDesk() {
   const { token } = useAuth();
   const { t } = useLanguage();
+  const { slug } = useTenant();
 
   const [activeTab, setActiveTab] = useState('hero_carousel');
   const [items, setItems] = useState([]);
@@ -136,7 +139,11 @@ export default function WebsiteContentDesk() {
   const fetchContent = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/v1/content?section=${activeTab}`);
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`/api/v1/content?section=${activeTab}`, {
+        headers,
+        cache: 'no-store',
+      });
       const data = await res.json();
       if (res.ok && data.success) {
         setItems(data.data || data.items || []);
@@ -146,7 +153,7 @@ export default function WebsiteContentDesk() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab]);
+  }, [activeTab, token]);
 
   useEffect(() => {
     fetchContent();
@@ -288,6 +295,7 @@ export default function WebsiteContentDesk() {
         throw new Error(data.error || data.message || 'Failed to save content item.');
       }
 
+      clearTenantCache(slug, [activeTab]);
       setFeedback({
         type: 'success',
         message: isEditing
@@ -315,6 +323,7 @@ export default function WebsiteContentDesk() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        clearTenantCache(slug, [activeTab]);
         setFeedback({
           type: 'success',
           message: `Removed "${item.title}" from the public website.`,

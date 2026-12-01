@@ -19,6 +19,7 @@ const router = express.Router();
  */
 router.get('/schools', async (req, res) => {
   try {
+    res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
     const dbStatus = getDbStatus();
     if (dbStatus.isConnected) {
       await ensurePlatformSeeded();
@@ -70,6 +71,7 @@ router.get('/schools', async (req, res) => {
  * Returns full public school configuration, theme, branding, and CMS content.
  */
 router.get('/s/:slug', resolvePublicTenant, (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
   return res.status(200).json({
     success: true,
     data: req.school,
@@ -77,6 +79,7 @@ router.get('/s/:slug', resolvePublicTenant, (req, res) => {
 });
 
 router.get('/schools/:slug', resolvePublicTenant, (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
   return res.status(200).json({
     success: true,
     data: req.school,

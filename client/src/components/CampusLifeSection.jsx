@@ -3,7 +3,12 @@ import { SCHOOL_INFO } from '../constants/schoolData';
 import BirthdayCelebrationCard from './BirthdayCelebrationCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useTenant } from '../context/TenantContext';
-import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
+import {
+  readTenantCache,
+  readTenantCacheAsync,
+  writeTenantCache,
+  isTenantCacheFresh,
+} from '../utils/tenantCache';
 
 const DEFAULT_CAMPUS_CARDS = [
   {
@@ -74,37 +79,45 @@ export default function CampusLifeSection() {
 
   useEffect(() => {
     let active = true;
-    let networkResolved = false;
+    const headers = slug ? { 'x-school-slug': slug } : {};
+
+    const fetchRemoteCards = () => {
+      const qs = slug ? `section=campus_life&school=${encodeURIComponent(slug)}` : 'section=campus_life';
+      fetch(`/api/v1/content?${qs}`, { headers })
+        .then((res) => res.json())
+        .then((data) => {
+          const remoteCards = data.data || data.items || [];
+          if (active && data && data.success !== false && remoteCards.length > 0) {
+            setCards(remoteCards);
+            writeTenantCache(slug, 'campus_life', remoteCards);
+          } else if (active && isKes) {
+            setCards(DEFAULT_CAMPUS_CARDS);
+          }
+        })
+        .catch(() => {
+          if (active && isKes) setCards(DEFAULT_CAMPUS_CARDS);
+        });
+    };
+
     const syncCached = readTenantCache(slug, 'campus_life');
     if (Array.isArray(syncCached) && syncCached.length > 0) {
       setCards(syncCached);
+      if (!isTenantCacheFresh(slug, 'campus_life')) {
+        fetchRemoteCards();
+      }
     } else {
       setCards([]);
       readTenantCacheAsync(slug, 'campus_life').then((idbCached) => {
-        if (active && !networkResolved && Array.isArray(idbCached) && idbCached.length > 0) {
+        if (!active) return;
+        if (Array.isArray(idbCached) && idbCached.length > 0) {
           setCards(idbCached);
+          if (isTenantCacheFresh(slug, 'campus_life')) return;
         }
+        fetchRemoteCards();
       });
     }
-    const headers = slug ? { 'x-school-slug': slug } : {};
-    fetch('/api/v1/content?section=campus_life', { headers, cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        const remoteCards = data.data || data.items || [];
-        if (active && data && data.success !== false && remoteCards.length > 0) {
-          networkResolved = true;
-          setCards(remoteCards);
-          writeTenantCache(slug, 'campus_life', remoteCards);
-        } else if (active && isKes) {
-          networkResolved = true;
-          setCards(DEFAULT_CAMPUS_CARDS);
-        }
-      })
-      .catch(() => {
-        if (active && isKes) setCards(DEFAULT_CAMPUS_CARDS);
-      });
 
-    fetch('/api/v1/content/today-birthdays', { headers, cache: 'no-store' })
+    fetch('/api/v1/content/today-birthdays', { headers })
       .then((res) => res.json())
       .then((data) => {
         if (!active || !data || data.success === false) return;

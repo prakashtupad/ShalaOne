@@ -100,6 +100,14 @@ exports.getSiteContent = async (req, res) => {
     const { section, includeInactive } = req.query;
     const schoolId = req.schoolId || KES_SCHOOL_ID;
     const dbStatus = getDbStatus();
+    const isAdminRequest = Boolean(req.headers?.authorization) || includeInactive === 'true';
+
+    res.set('Vary', 'x-school-slug, Authorization');
+    if (isAdminRequest) {
+      res.set('Cache-Control', 'private, no-store');
+    } else {
+      res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600');
+    }
 
     if (dbStatus.isConnected) {
       await ensureSeededIfEmpty(schoolId);

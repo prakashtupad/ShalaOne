@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant, applyTenantTheme } from '../../context/TenantContext';
+import { writeTenantCache } from '../../utils/tenantCache';
 import OfficialDigitalSignature from '../common/OfficialDigitalSignature';
 import WebsiteContentDesk from './WebsiteContentDesk';
 
@@ -132,6 +133,7 @@ export default function SchoolCmsEditor() {
         throw new Error(json.message || 'Failed to update header tabs.');
       }
       setSchool(json.data);
+      writeTenantCache(slug, 'tenant', json.data);
       setTabNotice('Header tabs updated!');
       setTimeout(() => setTabNotice(''), 2500);
     } catch (err) {
@@ -161,6 +163,7 @@ export default function SchoolCmsEditor() {
         throw new Error(json.message || 'Failed to save branding settings.');
       }
       setSchool(json.data);
+      writeTenantCache(slug, 'tenant', json.data);
       applyTenantTheme(json.data.theme);
       refreshTenant();
       setStatusMsg({

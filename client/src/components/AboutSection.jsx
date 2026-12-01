@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { SCHOOL_INFO } from '../constants/schoolData';
 import { useLanguage } from '../context/LanguageContext';
 import { useTenant } from '../context/TenantContext';
-import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
+import {
+  readTenantCache,
+  readTenantCacheAsync,
+  writeTenantCache,
+  isTenantCacheFresh,
+} from '../utils/tenantCache';
 
 const DEFAULT_ABOUT_CONTENT = {
   subtitle: 'Welcome to Our School',
@@ -35,36 +40,45 @@ export default function AboutSection() {
 
   useEffect(() => {
     let active = true;
-    let networkResolved = false;
+    const fetchRemote = () => {
+      const headers = slug ? { 'x-school-slug': slug } : {};
+      const qs = slug ? `section=about_us&school=${encodeURIComponent(slug)}` : 'section=about_us';
+      fetch(`/api/v1/content?${qs}`, { headers })
+        .then((res) => res.json())
+        .then((data) => {
+          const items = data.data || data.items || [];
+          if (active && data && data.success !== false && items.length > 0) {
+            const merged = { ...DEFAULT_ABOUT_CONTENT, ...items[0] };
+            setAbout(merged);
+            writeTenantCache(slug, 'about_us', merged);
+          } else if (active && isKes) {
+            setAbout(DEFAULT_ABOUT_CONTENT);
+          }
+        })
+        .catch(() => {
+          if (active && isKes) setAbout(DEFAULT_ABOUT_CONTENT);
+        });
+    };
+
     const syncCached = readTenantCache(slug, 'about_us');
     if (syncCached && syncCached.title) {
       setAbout(syncCached);
+      if (isTenantCacheFresh(slug, 'about_us')) {
+        return () => { active = false; };
+      }
+      fetchRemote();
     } else {
       setAbout(null);
       readTenantCacheAsync(slug, 'about_us').then((idbCached) => {
-        if (active && !networkResolved && idbCached && idbCached.title) {
+        if (!active) return;
+        if (idbCached && idbCached.title) {
           setAbout(idbCached);
+          if (isTenantCacheFresh(slug, 'about_us')) return;
         }
+        fetchRemote();
       });
     }
-    const headers = slug ? { 'x-school-slug': slug } : {};
-    fetch('/api/v1/content?section=about_us', { headers, cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        const items = data.data || data.items || [];
-        if (active && data && data.success !== false && items.length > 0) {
-          networkResolved = true;
-          const merged = { ...DEFAULT_ABOUT_CONTENT, ...items[0] };
-          setAbout(merged);
-          writeTenantCache(slug, 'about_us', merged);
-        } else if (active && isKes) {
-          networkResolved = true;
-          setAbout(DEFAULT_ABOUT_CONTENT);
-        }
-      })
-      .catch(() => {
-        if (active && isKes) setAbout(DEFAULT_ABOUT_CONTENT);
-      });
+
     return () => {
       active = false;
     };

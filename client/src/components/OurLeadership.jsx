@@ -3,7 +3,12 @@ import { Award, Quote } from 'lucide-react';
 import { LEADERSHIP_DATA } from '../data/leadershipData';
 import { useLanguage } from '../context/LanguageContext';
 import { useTenant } from '../context/TenantContext';
-import { readTenantCache, readTenantCacheAsync, writeTenantCache } from '../utils/tenantCache';
+import {
+  readTenantCache,
+  readTenantCacheAsync,
+  writeTenantCache,
+  isTenantCacheFresh,
+} from '../utils/tenantCache';
 
 function mapCmsItemToLeader(item, index) {
   const paragraphs = String(item.description || '')
@@ -58,37 +63,45 @@ export default function OurLeadership({ isPortalView = false }) {
 
   useEffect(() => {
     let isMounted = true;
-    let networkResolved = false;
+    const fetchRemote = () => {
+      const headers = slug ? { 'x-school-slug': slug } : {};
+      const qs = slug ? `section=leadership&school=${encodeURIComponent(slug)}` : 'section=leadership';
+      fetch(`/api/v1/content?${qs}`, { headers })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!isMounted) return;
+          const rawItems = data?.data || data?.items || [];
+          if (Array.isArray(rawItems) && rawItems.length > 0) {
+            const mapped = rawItems.map(mapCmsItemToLeader);
+            setLeaders(mapped);
+            writeTenantCache(slug, 'leadership', mapped);
+          } else if (isKes) {
+            setLeaders(LEADERSHIP_DATA);
+          }
+        })
+        .catch(() => {
+          if (isMounted && isKes) setLeaders(LEADERSHIP_DATA);
+        });
+    };
+
     const syncCached = readTenantCache(slug, 'leadership');
     if (Array.isArray(syncCached) && syncCached.length > 0) {
       setLeaders(syncCached);
+      if (isTenantCacheFresh(slug, 'leadership')) {
+        return () => { isMounted = false; };
+      }
+      fetchRemote();
     } else {
       setLeaders([]);
       readTenantCacheAsync(slug, 'leadership').then((idbCached) => {
-        if (isMounted && !networkResolved && Array.isArray(idbCached) && idbCached.length > 0) {
+        if (!isMounted) return;
+        if (Array.isArray(idbCached) && idbCached.length > 0) {
           setLeaders(idbCached);
+          if (isTenantCacheFresh(slug, 'leadership')) return;
         }
+        fetchRemote();
       });
     }
-    const headers = slug ? { 'x-school-slug': slug } : {};
-    fetch('/api/v1/content?section=leadership', { headers, cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => {
-        if (!isMounted) return;
-        const rawItems = data?.data || data?.items || [];
-        if (Array.isArray(rawItems) && rawItems.length > 0) {
-          networkResolved = true;
-          const mapped = rawItems.map(mapCmsItemToLeader);
-          setLeaders(mapped);
-          writeTenantCache(slug, 'leadership', mapped);
-        } else if (isKes) {
-          networkResolved = true;
-          setLeaders(LEADERSHIP_DATA);
-        }
-      })
-      .catch(() => {
-        if (isMounted && isKes) setLeaders(LEADERSHIP_DATA);
-      });
 
     return () => {
       isMounted = false;

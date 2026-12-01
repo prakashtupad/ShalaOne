@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
-import { readTenantCache, writeTenantCache } from '../utils/tenantCache';
+import {
+  readTenantCache,
+  writeTenantCache,
+  isTenantCacheFresh,
+  DEFAULT_TENANT_TTL_MS,
+} from '../utils/tenantCache';
 import { applyTenantTheme, resetToDefaultTheme } from '../utils/tenantTheme';
 
 export { applyTenantTheme, resetToDefaultTheme };
@@ -103,18 +108,25 @@ export function TenantProvider({ children, overrideSlug }) {
   const [loading, setLoading] = useState(() => !readTenantCache(slug, 'tenant'));
   const [error, setError] = useState('');
 
-  const fetchTenant = useCallback(async () => {
+  const fetchTenant = useCallback(async (forceRefresh = false) => {
     const cached = readTenantCache(slug, 'tenant');
     if (cached && cached.slug === slug) {
       setSchool(cached);
       applyTenantTheme(cached.theme);
       setLoading(false);
+      if (typeof document !== 'undefined') {
+        document.title = `${cached.name} | ShalaOne`;
+      }
+      if (!forceRefresh && isTenantCacheFresh(slug, 'tenant', DEFAULT_TENANT_TTL_MS)) {
+        return;
+      }
     } else {
       setLoading(true);
     }
     setError('');
     try {
-      const res = await fetch(`/api/public/s/${encodeURIComponent(slug)}`);
+      const fetchOpts = forceRefresh ? { cache: 'no-store' } : {};
+      const res = await fetch(`/api/public/s/${encodeURIComponent(slug)}`, fetchOpts);
       const json = await res.json();
       if (!res.ok || !json.success || !json.data) {
         throw new Error(json.message || 'School portal not found.');
@@ -136,6 +148,8 @@ export function TenantProvider({ children, overrideSlug }) {
       setLoading(false);
     }
   }, [slug]);
+
+  const refreshTenant = useCallback(() => fetchTenant(true), [fetchTenant]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -160,7 +174,7 @@ export function TenantProvider({ children, overrideSlug }) {
         setSchool,
         loading,
         error,
-        refreshTenant: fetchTenant,
+        refreshTenant,
         apiBase,
         publicApiBase,
       }}
