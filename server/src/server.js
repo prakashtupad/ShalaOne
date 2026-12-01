@@ -46,10 +46,21 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 );
+const configuredOrigins = process.env.CLIENT_ORIGIN
+  ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+  : null;
+
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN
-      ? [process.env.CLIENT_ORIGIN, 'http://localhost:5173', 'http://127.0.0.1:5173']
+    origin: configuredOrigins
+      ? [
+          ...configuredOrigins,
+          'https://shalaone.in',
+          'https://www.shalaone.in',
+          'https://shalaone-app.vercel.app',
+          'http://localhost:5173',
+          'http://127.0.0.1:5173',
+        ]
       : '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-school-slug'],
