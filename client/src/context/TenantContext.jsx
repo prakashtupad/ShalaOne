@@ -126,7 +126,10 @@ export function TenantProvider({ children, overrideSlug }) {
     setError('');
     try {
       const fetchOpts = forceRefresh ? { cache: 'no-store' } : {};
-      const res = await fetch(`/api/public/s/${encodeURIComponent(slug)}`, fetchOpts);
+      const url = forceRefresh
+        ? `/api/public/s/${encodeURIComponent(slug)}?_t=${Date.now()}`
+        : `/api/public/s/${encodeURIComponent(slug)}`;
+      const res = await fetch(url, fetchOpts);
       const json = await res.json();
       if (!res.ok || !json.success || !json.data) {
         throw new Error(json.message || 'School portal not found.');

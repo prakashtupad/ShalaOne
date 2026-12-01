@@ -106,8 +106,11 @@ export default function SchoolCmsEditor() {
       ...DEFAULT_HEADER_TABS,
       ...(school.cmsContent?.headerTabs || {}),
     });
-    setStatusMsg({ type: '', text: '' });
   }, [school]);
+
+  useEffect(() => {
+    setStatusMsg({ type: '', text: '' });
+  }, [slug]);
 
   const handleToggleHeaderTab = async (tabId) => {
     const nextTabs = { ...headerTabs, [tabId]: !headerTabs[tabId] };
@@ -165,7 +168,6 @@ export default function SchoolCmsEditor() {
       setSchool(json.data);
       writeTenantCache(slug, 'tenant', json.data);
       applyTenantTheme(json.data.theme);
-      refreshTenant();
       setStatusMsg({
         type: 'success',
         text: 'School identity, theme palette & official seal updated successfully!',
@@ -428,16 +430,28 @@ export default function SchoolCmsEditor() {
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
-                        value={form.theme.primaryColor}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            theme: { ...p.theme, primaryColor: e.target.value },
-                          }))
-                        }
+                        value={/^#[0-9a-fA-F]{6}$/.test(form.theme.primaryColor) ? form.theme.primaryColor : '#1A365D'}
+                        onChange={(e) => {
+                          const nextTheme = { ...form.theme, primaryColor: e.target.value };
+                          setForm((p) => ({ ...p, theme: nextTheme }));
+                          applyTenantTheme({ ...(school?.theme || {}), ...nextTheme });
+                        }}
                         className="w-10 h-10 rounded border border-slate-300 cursor-pointer"
                       />
-                      <span className="text-xs font-mono">{form.theme.primaryColor}</span>
+                      <input
+                        type="text"
+                        value={form.theme.primaryColor}
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          const nextTheme = { ...form.theme, primaryColor: val };
+                          setForm((p) => ({ ...p, theme: nextTheme }));
+                          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                            applyTenantTheme({ ...(school?.theme || {}), ...nextTheme });
+                          }
+                        }}
+                        placeholder="#1A365D"
+                        className="w-24 px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                      />
                     </div>
                   </div>
                   <div>
@@ -447,16 +461,28 @@ export default function SchoolCmsEditor() {
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
-                        value={form.theme.accentColor}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            theme: { ...p.theme, accentColor: e.target.value },
-                          }))
-                        }
+                        value={/^#[0-9a-fA-F]{6}$/.test(form.theme.accentColor) ? form.theme.accentColor : '#D97706'}
+                        onChange={(e) => {
+                          const nextTheme = { ...form.theme, accentColor: e.target.value };
+                          setForm((p) => ({ ...p, theme: nextTheme }));
+                          applyTenantTheme({ ...(school?.theme || {}), ...nextTheme });
+                        }}
                         className="w-10 h-10 rounded border border-slate-300 cursor-pointer"
                       />
-                      <span className="text-xs font-mono">{form.theme.accentColor}</span>
+                      <input
+                        type="text"
+                        value={form.theme.accentColor}
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          const nextTheme = { ...form.theme, accentColor: val };
+                          setForm((p) => ({ ...p, theme: nextTheme }));
+                          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+                            applyTenantTheme({ ...(school?.theme || {}), ...nextTheme });
+                          }
+                        }}
+                        placeholder="#D97706"
+                        className="w-24 px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 bg-white"
+                      />
                     </div>
                   </div>
                 </div>
