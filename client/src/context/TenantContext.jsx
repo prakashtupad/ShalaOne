@@ -16,7 +16,7 @@ if (typeof window !== 'undefined' && !window.__SHALAONE_FETCH_PATCHED__) {
   window.fetch = (input, init = {}) => {
     const url = typeof input === 'string' ? input : input?.url || '';
     if (url.startsWith('/api/')) {
-      const pathMatch = window.location.pathname.match(/^\/s\/([^/?#]+)/);
+      const pathMatch = window.location.pathname.match(/^\/(?:school|s)\/([^/?#]+)/);
       const activeSlug = (pathMatch && decodeURIComponent(pathMatch[1])) || window.__SHALAONE_ACTIVE_SLUG__;
       const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
       if (activeSlug && !headers.has('x-school-slug')) {

@@ -44,7 +44,7 @@ async function buildDeterministicFallbackReply({ message, role, schoolId, school
     }
     const list = await executeRoleTool('listActiveSchools', {}, ctx);
     const rows = (list.schools || []).map(
-      (s) => `| ${s.name} | ${s.district} | \`/s/${s.slug}\` |`
+      (s) => `| ${s.name} | ${s.district} | \`/school/${s.slug}\` |`
     );
     return [
       isKn

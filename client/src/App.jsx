@@ -160,12 +160,19 @@ function PublicHomePage({ defaultHash = '' }) {
   );
 }
 
+function LegacySchoolRedirect() {
+  const location = useLocation();
+  const targetPath = location.pathname.replace(/^\/s(?=\/|$)/, '/school');
+  return <Navigate to={`${targetPath}${location.search}${location.hash}`} replace />;
+}
+
 function TenantWorkspaceRoutes() {
   return (
     <TenantProvider>
       <Routes>
         <Route index element={<PublicHomePage />} />
         <Route path="enquiry" element={<PublicHomePage defaultHash="#enquiry" />} />
+        <Route path="login" element={<PortalLogin />} />
         <Route path="portal/login" element={<PortalLogin />} />
         <Route
           path="portal/student"
@@ -305,8 +312,12 @@ export default function App() {
               }
             />
 
-            {/* Multi-Tenant School Portals (/s/:schoolSlug/*) */}
-            <Route path="/s/:schoolSlug/*" element={<TenantWorkspaceRoutes />} />
+            {/* Multi-Tenant School Portals (/school/:schoolSlug/*) */}
+            <Route path="/school/:schoolSlug/*" element={<TenantWorkspaceRoutes />} />
+
+            {/* Backward-Compatible Redirects for Legacy /s/:schoolSlug Links */}
+            <Route path="/s/:schoolSlug" element={<LegacySchoolRedirect />} />
+            <Route path="/s/:schoolSlug/*" element={<LegacySchoolRedirect />} />
 
             {/* Legacy KES Routes (preserved for backward compatibility) */}
             <Route

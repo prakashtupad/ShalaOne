@@ -66,8 +66,8 @@ export default function PortalLogin() {
   const { slug, school } = useTenant();
   const navigate = useNavigate();
   const location = useLocation();
-  const isTenantRoute = location.pathname.startsWith('/s/');
-  const portalBase = isTenantRoute ? `/s/${slug}/portal` : '/portal';
+  const isTenantRoute = location.pathname.startsWith('/school/');
+  const portalBase = isTenantRoute ? `/school/${slug}/portal` : '/portal';
 
   // Login Mode: 'staff' | 'parent' (supports ?mode=parent or ?mode=staff deep links)
   const [loginMode, setLoginMode] = useState(() => {
@@ -181,7 +181,7 @@ export default function PortalLogin() {
   const activeHighlights =
     loginMode === 'parent' ? PARENT_HIGHLIGHTS : STAFF_HIGHLIGHTS;
 
-  const schoolWebsitePath = location.pathname.startsWith('/s/') ? `/s/${slug}` : '/';
+  const schoolWebsitePath = location.pathname.startsWith('/school/') ? `/school/${slug}` : '/';
   const displayLogo = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl;
   const displaySociety = school?.societyName || t('common.societyName');
   const displaySchoolName = school?.name || t('common.schoolName');

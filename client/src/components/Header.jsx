@@ -21,8 +21,8 @@ export default function Header() {
   const { slug, school } = useTenant();
   const location = useLocation();
   const isPortalRoute = location.pathname.includes('/portal');
-  const portalLoginTo = location.pathname.startsWith('/s/')
-    ? `/s/${slug}/portal/login`
+  const portalLoginTo = location.pathname.startsWith('/school/')
+    ? `/school/${slug}/portal/login`
     : '/portal/login';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 

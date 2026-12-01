@@ -275,7 +275,7 @@ export default function SchoolCmsEditor() {
                 School Identity, Theme &amp; Official Seal
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure school contact details, WhatsApp enquiry number, brand colors, and receipt/ID card seal for <strong>/s/{slug}</strong>.
+                Configure school contact details, WhatsApp enquiry number, brand colors, and receipt/ID card seal for <strong>/school/{slug}</strong>.
               </p>
             </div>
             <button

@@ -181,7 +181,7 @@ export default function SuperAdminDesk() {
       }
 
       setSuccessBanner(
-        `Onboarded "${json.school.name}" at /s/${json.school.slug} (Admin: ${json.adminUser?.email})`
+        `Onboarded "${json.school.name}" at /school/${json.school.slug} (Admin: ${json.adminUser?.email})`
       );
       setShowAddModal(false);
       setForm(INITIAL_WIZARD_FORM);
@@ -393,7 +393,7 @@ export default function SuperAdminDesk() {
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-mono text-xs text-slate-700">/s/{s.slug}</div>
+                        <div className="font-mono text-xs text-slate-700">/school/{s.slug}</div>
                         <div className="text-[11px] font-semibold text-slate-500">{s.schoolCode}</div>
                       </td>
                       <td className="py-3.5 px-4">
@@ -437,7 +437,7 @@ export default function SuperAdminDesk() {
                           <span>Edit Theme</span>
                         </button>
                         <Link
-                          to={`/s/${s.slug}`}
+                          to={`/school/${s.slug}`}
                           target="_blank"
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-[#1A365D]"
                         >
@@ -575,7 +575,7 @@ export default function SuperAdminDesk() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    URL Slug (/s/slug) *
+                    URL Slug (/school/slug) *
                   </label>
                   <input
                     type="text"

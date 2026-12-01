@@ -8,7 +8,7 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   const location = useLocation();
   const { schoolSlug } = useParams();
 
-  const portalPrefix = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
+  const portalPrefix = schoolSlug ? `/school/${schoolSlug}/portal` : '/portal';
   const loginPath = location.pathname.startsWith('/super-admin')
     ? '/super-admin/login'
     : `${portalPrefix}/login`;

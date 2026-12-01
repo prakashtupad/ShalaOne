@@ -268,9 +268,9 @@ export default function ShalaOneChatWidget() {
     setChatLang(language === 'kn' ? 'kn' : 'en');
   }, [language]);
 
-  // Extract active schoolSlug from pathname (/s/:schoolSlug/...)
+  // Extract active schoolSlug from pathname (/school/:schoolSlug/...)
   const schoolSlug = useMemo(() => {
-    const match = location.pathname.match(/^\/s\/([^/?#]+)/);
+    const match = location.pathname.match(/^\/(?:school|s)\/([^/?#]+)/);
     if (match) return decodeURIComponent(match[1]);
     if (location.pathname.startsWith('/portal') || location.pathname === '/enquiry') {
       return 'kes-khanatti';

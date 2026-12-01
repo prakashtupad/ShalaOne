@@ -214,7 +214,7 @@ async function listActiveSchools() {
       name: s.name,
       nameKn: s.nameKn || '',
       slug: s.slug,
-      url: `/s/${s.slug}`,
+      url: `/school/${s.slug}`,
       schoolCode: s.schoolCode,
       societyName: s.societyName || '',
       regNo: s.regNo || '',

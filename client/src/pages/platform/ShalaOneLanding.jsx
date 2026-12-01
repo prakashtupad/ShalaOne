@@ -139,7 +139,7 @@ export default function ShalaOneLanding() {
     } catch {
       // Ignore storage errors
     }
-    navigate(`/s/${slug}${pathSuffix}`);
+    navigate(`/school/${slug}${pathSuffix}`);
   };
 
   return (
@@ -369,7 +369,7 @@ export default function ShalaOneLanding() {
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                       <span className="ml-2 text-[10px] font-mono text-slate-500 truncate">
-                        shalaone.app/s/{activeSchool?.slug || 'kes-khanatti'}
+                        shalaone.app/school/{activeSchool?.slug || 'kes-khanatti'}
                       </span>
                     </div>
                     <div className="p-3 bg-white flex items-center justify-between border-b border-slate-100">
@@ -568,7 +568,7 @@ export default function ShalaOneLanding() {
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                   <Link
-                    to={`/s/${s.slug}/portal/login`}
+                    to={`/school/${s.slug}/portal/login`}
                     className="py-2 px-3 rounded-xl bg-[#1A365D] hover:bg-[#0F2342] text-xs font-semibold text-white inline-flex items-center justify-center gap-1 transition-colors"
                   >
                     <Lock className="w-3 h-3 text-amber-300" />

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 export default function PortalDashboard() {
   const { user } = useAuth();
   const { schoolSlug } = useParams();
-  const base = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
+  const base = schoolSlug ? `/school/${schoolSlug}/portal` : '/portal';
 
   if (!user) {
     return <Navigate to={`${base}/login`} replace />;

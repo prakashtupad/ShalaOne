@@ -90,7 +90,7 @@ export default function InstallPwaBanner() {
 
   const { school } = useTenant();
   const location = useLocation();
-  const isTenantRoute = location.pathname.startsWith('/s/');
+  const isTenantRoute = location.pathname.startsWith('/school/');
   const appTitle = isTenantRoute
     ? `Install ${school?.name || SCHOOL_INFO.shortName} App`
     : 'Install ShalaOne (ಶಾಲಾ ಒನ್) App';

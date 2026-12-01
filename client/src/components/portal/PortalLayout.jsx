@@ -128,8 +128,8 @@ export default function PortalLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [teacherDrawerOpen, setTeacherDrawerOpen] = useState(false);
 
-  const portalPrefix = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
-  const publicHomePrefix = schoolSlug ? `/s/${schoolSlug}` : '/';
+  const portalPrefix = schoolSlug ? `/school/${schoolSlug}/portal` : '/portal';
+  const publicHomePrefix = schoolSlug ? `/school/${schoolSlug}` : '/';
 
   const showNativeMobile = isNativeMobileRole(user);
   const isTeacherHome =

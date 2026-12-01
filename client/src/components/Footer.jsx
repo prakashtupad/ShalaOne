@@ -8,8 +8,8 @@ export default function Footer() {
   const { t, language } = useLanguage();
   const { slug, school } = useTenant();
   const location = useLocation();
-  const portalLoginTo = location.pathname.startsWith('/s/')
-    ? `/s/${slug}/portal/login`
+  const portalLoginTo = location.pathname.startsWith('/school/')
+    ? `/school/${slug}/portal/login`
     : '/portal/login';
   const isKes = !slug || slug === 'kes-khanatti';
   const phoneDisplay = school?.phone || SCHOOL_INFO.phoneDisplay;

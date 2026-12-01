@@ -16,7 +16,7 @@ export default function OverviewDashboard() {
   const { token, user } = useAuth();
   const { school } = useTenant();
   const { schoolSlug } = useParams();
-  const portalPrefix = schoolSlug ? `/s/${schoolSlug}/portal` : '/portal';
+  const portalPrefix = schoolSlug ? `/school/${schoolSlug}/portal` : '/portal';
   const [stats, setStats] = useState({
     totalEnquiries: 0,
     newEnquiries: 0,

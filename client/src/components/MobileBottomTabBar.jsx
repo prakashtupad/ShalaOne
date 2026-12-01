@@ -15,8 +15,8 @@ export default function MobileBottomTabBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { slug } = useTenant();
-  const isTenantRoute = location.pathname.startsWith('/s/');
-  const basePrefix = isTenantRoute ? `/s/${slug}` : '';
+  const isTenantRoute = location.pathname.startsWith('/school/');
+  const basePrefix = isTenantRoute ? `/school/${slug}` : '';
   const isLoginRoute = location.pathname.endsWith('/portal/login');
   const [activeTab, setActiveTab] = useState(isLoginRoute ? 'portal' : 'home');
 
@@ -26,8 +26,8 @@ export default function MobileBottomTabBar() {
     } else if (
       location.pathname === '/' ||
       location.pathname === '/enquiry' ||
-      location.pathname === `/s/${slug}` ||
-      location.pathname === `/s/${slug}/enquiry`
+      location.pathname === `/school/${slug}` ||
+      location.pathname === `/school/${slug}/enquiry`
     ) {
       const h = location.hash || (location.pathname.endsWith('/enquiry') ? '#enquiry' : '');
       if (h === '#enquiry') setActiveTab('admissions');

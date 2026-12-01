@@ -75,7 +75,7 @@ export default function MobileQuickActionsGrid() {
   const location = useLocation();
   const navigate = useNavigate();
   const { slug } = useTenant();
-  const basePrefix = location.pathname.startsWith('/s/') ? `/s/${slug}` : '';
+  const basePrefix = location.pathname.startsWith('/school/') ? `/school/${slug}` : '';
 
   // Strict scope guard: never render on /portal/* routes
   if (location.pathname.includes('/portal')) {
