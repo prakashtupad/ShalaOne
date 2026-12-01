@@ -1,5 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "shalaone-app.vercel.app" }],
+      "destination": "https://shalaone.in/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.shalaone.in" }],
+      "destination": "https://shalaone.in/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://shalaone-api.vercel.app/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
