@@ -48,33 +48,20 @@ app.use(
 );
 const configuredOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-  : [];
-
-const ALLOWED_ORIGINS = new Set([
-  'https://shalaone.in',
-  'https://www.shalaone.in',
-  'https://shalaone-app.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  ...configuredOrigins,
-]);
+  : null;
 
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (
-        !origin ||
-        ALLOWED_ORIGINS.has(origin) ||
-        /^https:\/\/[a-z0-9-]+\.shalaone\.in$/i.test(origin) ||
-        /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin) ||
-        /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin) ||
-        /^https:\/\/[a-z0-9-]+-prakashtupads-projects\.vercel\.app$/i.test(origin)
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
+    origin: configuredOrigins
+      ? [
+          ...configuredOrigins,
+          'https://shalaone.in',
+          'https://www.shalaone.in',
+          'https://shalaone-app.vercel.app',
+          'http://localhost:5173',
+          'http://127.0.0.1:5173',
+        ]
+      : '*',
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-school-slug'],
   })

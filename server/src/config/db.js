@@ -17,10 +17,10 @@ const connectDB = async () => {
 };
 
 const establishConnection = async () => {
-  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
+  const mongoUri = process.env.MONGODB_URI;
 
   if (!mongoUri) {
-    console.warn('[DB] Warning: MONGODB_URI / MONGO_URI is not defined in environment variables.');
+    console.warn('[DB] Warning: MONGODB_URI is not defined in environment variables.');
     return false;
   }
 
