@@ -10,9 +10,15 @@ export { applyTenantTheme, resetToDefaultTheme };
 
 const TenantContext = createContext(null);
 
-// Install a lightweight same-origin fetch interceptor so all /api/v1/* calls
-// automatically carry the active tenant slug in `x-school-slug` and never
-// serve stale cross-school browser-cached responses.
+// Optional standalone API host (e.g. https://shalaone-api.onrender.com) to bypass Vercel Origin Transfer.
+// Strips any trailing slashes or trailing `/api` so `/api/...` paths never double-prefix.
+const RAW_API_BASE = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE = RAW_API_BASE.replace(/\/api$/i, '');
+
+// Install a lightweight fetch interceptor so all /api/* calls automatically:
+// 1) route directly to VITE_API_URL when configured (0 bytes of Vercel Fast Origin Transfer)
+// 2) carry the active tenant slug in `x-school-slug`
+// 3) bypass stale browser caches on authenticated / dynamic ERP requests
 if (typeof window !== 'undefined' && !window.__SHALAONE_FETCH_PATCHED__) {
   window.__SHALAONE_FETCH_PATCHED__ = true;
   const originalFetch = window.fetch.bind(window);
@@ -27,10 +33,13 @@ if (typeof window !== 'undefined' && !window.__SHALAONE_FETCH_PATCHED__) {
       }
       const method = (init.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
       const nextInit = { ...init, headers };
-      if (method === 'GET' && !nextInit.cache) {
+      const isPublicContent = url.startsWith('/api/v1/content') && !headers.has('Authorization');
+      if (method === 'GET' && !nextInit.cache && !isPublicContent) {
         nextInit.cache = 'no-store';
       }
-      return originalFetch(input, nextInit);
+      const targetUrl = API_BASE ? `${API_BASE}${url}` : url;
+      const nextInput = typeof input === 'string' ? targetUrl : new Request(targetUrl, input);
+      return originalFetch(nextInput, nextInit);
     }
     return originalFetch(input, init);
   };
