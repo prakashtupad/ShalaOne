@@ -67,6 +67,7 @@ app.use(
         ALLOWED_ORIGINS.has(origin) ||
         /^https:\/\/[a-z0-9-]+\.shalaone\.in$/i.test(origin) ||
         /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin) ||
+        /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin) ||
         /^https:\/\/[a-z0-9-]+-prakashtupads-projects\.vercel\.app$/i.test(origin)
       ) {
         return callback(null, true);
