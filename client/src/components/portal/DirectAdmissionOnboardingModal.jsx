@@ -30,6 +30,7 @@ import { printStudentAdmissionSummary } from '../../utils/printStudentSummary';
 import AdmissionPaymentModal from './AdmissionPaymentModal';
 import PrintableFeeReceipt from './PrintableFeeReceipt';
 import StudentIdCardModal from './StudentIdCardModal';
+import ScrollableSelect from '../common/ScrollableSelect';
 
 const DRAFT_STORAGE_KEY = 'kes_direct_admission_draft_v1';
 
@@ -363,6 +364,7 @@ export default function DirectAdmissionOnboardingModal({
   isOpen = true,
   isModal = true,
   initialStudent = null,
+  defaultAcademicYear = '2026-2027',
   onEnrollmentComplete,
   onClose,
   onCancel,
@@ -372,7 +374,11 @@ export default function DirectAdmissionOnboardingModal({
   const handleDismiss = onClose || onCancel;
 
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState(() => mapStudentToForm(initialStudent));
+  const [formData, setFormData] = useState(() =>
+    initialStudent
+      ? mapStudentToForm(initialStudent)
+      : { ...mapStudentToForm(null), academicYear: defaultAcademicYear || '2026-2027' }
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [draftSavedMsg, setDraftSavedMsg] = useState('');
@@ -1148,22 +1154,35 @@ export default function DirectAdmissionOnboardingModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                  Academic Year (ಶೈಕ್ಷಣಿಕ ವರ್ಷ) *
+                </label>
+                <ScrollableSelect
+                  aria-label="Academic Year"
+                  value={formData.academicYear || '2026-2027'}
+                  onChange={(e) => updateRoot('academicYear', e.target.value)}
+                  options={[
+                    { value: '2026-2027', label: '2026-2027 (Current)' },
+                    { value: '2027-2028', label: '2027-2028 (Next / Advance)' },
+                    { value: '2025-2026', label: '2025-2026' },
+                  ]}
+                  className="w-full text-xs sm:text-sm p-2 rounded-lg border border-emerald-300 bg-emerald-50/40 font-semibold text-brand-navy focus:border-brand-navy"
+                />
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
                   Class / Grade *
                 </label>
-                <select
+                <ScrollableSelect
+                  aria-label="Class / Grade"
                   value={formData.grade}
                   onChange={(e) => updateRoot('grade', e.target.value)}
+                  options={GRADE_OPTIONS.map((g) => ({ value: g, label: g }))}
                   className="w-full text-xs sm:text-sm p-2 rounded-lg border border-slate-300 bg-white focus:border-brand-navy"
-                >
-                  {GRADE_OPTIONS.map((g) => (
-                    <option key={g} value={g}>
-                      {g}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>

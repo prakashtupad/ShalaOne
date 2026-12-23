@@ -7,6 +7,7 @@ const {
   directWalkInEnrollment,
   onboardStudent,
   updateStudent,
+  promoteStudents,
   getStudentsForIdCards,
   exportStudentsCsv,
 } = require('../controllers/studentController');
@@ -16,15 +17,16 @@ const { protect, restrictTo } = require('../middleware/auth');
 router.use(protect);
 
 // Teachers and Admins can view, export, and generate ID cards for active students
-router.get('/', restrictTo('admin', 'teacher', 'super_admin'), getStudents);
-router.get('/id-cards', restrictTo('admin', 'teacher', 'super_admin'), getStudentsForIdCards);
-router.get('/export', restrictTo('admin', 'teacher', 'super_admin'), exportStudentsCsv);
-router.get('/:id', restrictTo('admin', 'teacher', 'super_admin'), getStudentById);
+router.get('/', restrictTo('admin', 'school_admin', 'teacher', 'super_admin'), getStudents);
+router.get('/id-cards', restrictTo('admin', 'school_admin', 'teacher', 'super_admin'), getStudentsForIdCards);
+router.get('/export', restrictTo('admin', 'school_admin', 'teacher', 'super_admin'), exportStudentsCsv);
+router.get('/:id', restrictTo('admin', 'school_admin', 'teacher', 'super_admin'), getStudentById);
 
-// Admins can enroll/onboard and edit students
-router.post('/', restrictTo('admin'), createStudent);
-router.post('/onboard', restrictTo('admin'), onboardStudent);
-router.post('/direct-enroll', restrictTo('admin'), directWalkInEnrollment);
-router.patch('/:id', restrictTo('admin'), updateStudent);
+// Admins can enroll/onboard, promote, and edit students
+router.post('/', restrictTo('admin', 'school_admin', 'super_admin'), createStudent);
+router.post('/onboard', restrictTo('admin', 'school_admin', 'super_admin'), onboardStudent);
+router.post('/direct-enroll', restrictTo('admin', 'school_admin', 'super_admin'), directWalkInEnrollment);
+router.post('/promote', restrictTo('admin', 'school_admin', 'super_admin'), promoteStudents);
+router.patch('/:id', restrictTo('admin', 'school_admin', 'super_admin'), updateStudent);
 
 module.exports = router;

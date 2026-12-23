@@ -582,7 +582,7 @@ export default function StudentReportCardTab({ student }) {
             </button>
 
             {showDownloadMenu && (
-              <div className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 text-xs">
+              <div className="shalaone-dropdown-menu max-h-60 overflow-y-auto overscroll-contain absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 text-xs">
                 <button
                   type="button"
                   onClick={() => {

@@ -93,6 +93,15 @@ const SchoolSchema = new mongoose.Schema(
       enum: ['starter', 'pro', 'enterprise'],
       default: 'pro',
     },
+    currentAcademicYear: {
+      type: String,
+      default: '2026-2027',
+      trim: true,
+    },
+    availableAcademicYears: {
+      type: [String],
+      default: ['2025-2026', '2026-2027', '2027-2028'],
+    },
 
     // Dynamic CSS Theme Variables (Multi-Tenant Brand Theme Engine)
     theme: {

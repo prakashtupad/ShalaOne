@@ -5,6 +5,88 @@ const { KES_SCHOOL_ID } = require('../config/seedDefaultTemplate');
 const memoryStore = require('../utils/memoryStore');
 const { offloadBase64Image } = require('../services/storageService');
 
+const VALID_GRADES = [
+  'Nursery',
+  'LKG',
+  'UKG',
+  'Grade 1',
+  'Grade 2',
+  'Grade 3',
+  'Grade 4',
+  'Grade 5',
+  'Grade 6',
+  'Grade 7',
+  'Grade 8',
+  'Grade 9',
+  'Grade 10',
+];
+
+/**
+ * Normalizes '2026-27' or '2026-2027' into canonical '2026-2027' format.
+ */
+function normalizeAcademicYear(raw, fallback = '2026-2027') {
+  const s = String(raw || '').trim();
+  if (!s) return fallback;
+  const shortMatch = s.match(/^(\d{4})-(\d{2})$/);
+  if (shortMatch) {
+    const start = Number(shortMatch[1]);
+    return `${start}-${start + 1}`;
+  }
+  const longMatch = s.match(/^(\d{4})-(\d{4})$/);
+  if (longMatch) {
+    return `${longMatch[1]}-${longMatch[2]}`;
+  }
+  return fallback;
+}
+
+function getAcademicStartYear(ay) {
+  const norm = normalizeAcademicYear(ay, '2026-2027');
+  return Number(norm.slice(0, 4)) || 2026;
+}
+
+function getAcademicYearAliases(ay) {
+  const norm = normalizeAcademicYear(ay, '2026-2027');
+  const start = norm.slice(0, 4);
+  const endShort = norm.slice(7, 9);
+  return Array.from(new Set([norm, `${start}-${endShort}`]));
+}
+
+function overlayArchivedSession(studentObj, targetYear) {
+  const aliases = getAcademicYearAliases(targetYear);
+  const history = Array.isArray(studentObj.sessionHistory) ? studentObj.sessionHistory : [];
+  const snap = history.find((h) => aliases.includes(normalizeAcademicYear(h.academicYear, h.academicYear)) || aliases.includes(h.academicYear));
+  if (!snap) return studentObj;
+
+  const totalFee = Number(snap.totalFee || 0);
+  const paidAmount = Number(snap.paidAmount || 0);
+  const balanceDue = Math.max(0, snap.balanceDue !== undefined ? Number(snap.balanceDue) : totalFee - paidAmount);
+  const paymentStatus =
+    snap.paymentStatus ||
+    (paidAmount <= 0 ? 'Pending' : balanceDue > 0 ? 'Partial' : 'Paid');
+
+  return {
+    ...studentObj,
+    academicYear: normalizeAcademicYear(snap.academicYear, targetYear),
+    grade: snap.grade || studentObj.grade,
+    section: snap.section || studentObj.section,
+    rollNumber: snap.rollNumber !== undefined ? snap.rollNumber : studentObj.rollNumber,
+    feeDetails: {
+      ...(studentObj.feeDetails || {}),
+      tuitionFeeAmount: Number(snap.tuitionFeeAmount ?? totalFee),
+      cabFeeAmount: Number(snap.cabFeeAmount ?? 0),
+      admissionFeeAmount: totalFee,
+      amountPaid: paidAmount,
+      balanceDue,
+      paymentStatus,
+      receiptNumber: snap.receiptNumber || studentObj.feeDetails?.receiptNumber || '',
+      paymentLogs: Array.isArray(snap.paymentLogs) ? snap.paymentLogs : [],
+    },
+    _isArchivedSessionView: true,
+    _archivedStatus: snap.status || 'Promoted',
+    _archivedAt: snap.archivedAt || null,
+  };
+}
+
 /**
  * Normalize transportDetails sub-document cleanly (distance-based variable annualCabFee)
  */
@@ -197,7 +279,7 @@ function normalizeStudentPayload(raw = {}, userId = null) {
     rollNumber: raw.rollNumber ? String(raw.rollNumber).trim() : '',
     grade: raw.grade || 'Grade 1',
     section: raw.section ? String(raw.section).trim().toUpperCase() : 'A',
-    academicYear: raw.academicYear || '2026-2027',
+    academicYear: normalizeAcademicYear(raw.academicYear, '2026-2027'),
     languageIII: raw.languageIII || 'Kannada',
     transportRequired: transport,
     schoolTransportOptIn: transport,
@@ -368,12 +450,174 @@ exports.getStudents = async (req, res) => {
     const skip = (page - 1) * limit;
 
     const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
+    const currentAcademicYear = normalizeAcademicYear(
+      req.school?.currentAcademicYear || req.school?.cmsContent?.academicYear || '2026-2027',
+      '2026-2027'
+    );
+    const showAllYears = academicYear === 'All' || academicYear === 'all';
+    const targetYear = showAllYears
+      ? 'All'
+      : normalizeAcademicYear(academicYear, currentAcademicYear);
+    const isArchivedYear =
+      !showAllYears && getAcademicStartYear(targetYear) < getAcademicStartYear(currentAcademicYear);
+
     if (dbStatus.isConnected) {
+      const targetAliases = showAllYears ? [] : getAcademicYearAliases(targetYear);
+      const schoolObjectId = new mongoose.Types.ObjectId(schoolId);
+
+      // Archived / Past Academic Year View (read-only historical snapshots + any unpromoted records)
+      if (isArchivedYear) {
+        const archivedQuery = {
+          schoolId: schoolObjectId,
+          $or: [
+            { academicYear: { $in: targetAliases } },
+            { 'sessionHistory.academicYear': { $in: targetAliases } },
+          ],
+        };
+
+        const rawDocs = await Student.find(archivedQuery)
+          .select(
+            '-documents.birthCertificateUrl -documents.studentAadhaarUrl -documents.parentAadhaarUrl -documents.previousTcUrl -aadhaarNumber -studentAadhaarNo -father.aadhaarNo -father.panNo -mother.aadhaarNo -mother.panNo -__v'
+          )
+          .sort({ admissionNumber: 1, grade: 1, section: 1, rollNumber: 1 })
+          .lean();
+
+        // Overlay archived session snapshot for promoted/retained/graduated students
+        const allForYear = rawDocs.map((doc) => {
+          const isNative = targetAliases.includes(normalizeAcademicYear(doc.academicYear, doc.academicYear));
+          if (isNative) {
+            return { ...doc, _isArchivedSessionView: true, _archivedStatus: doc.status || 'Active' };
+          }
+          return overlayArchivedSession(doc, targetYear);
+        });
+
+        // Summary KPIs for the archived session
+        let paidCount = 0;
+        let partialCount = 0;
+        let unpaidCount = 0;
+        let nursery = 0;
+        let lkg = 0;
+        let ukg = 0;
+        let grades1to5 = 0;
+        for (const st of allForYear) {
+          const paid = Number(st.feeDetails?.amountPaid || 0);
+          const due = Math.max(0, Number(st.feeDetails?.balanceDue || 0));
+          if (paid > 0 && due <= 0) paidCount++;
+          else if (paid > 0 && due > 0) partialCount++;
+          else unpaidCount++;
+          if (st.grade === 'Nursery') nursery++;
+          else if (st.grade === 'LKG') lkg++;
+          else if (st.grade === 'UKG') ukg++;
+          else if (['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].includes(st.grade)) grades1to5++;
+        }
+
+        // Apply grade, section, feeStatus, search filters in-memory on overlaid snapshots
+        let filtered = allForYear;
+        if (resolvedGrade === 'Grade 1-5') {
+          filtered = filtered.filter((s) =>
+            ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'].includes(s.grade)
+          );
+        } else if (
+          resolvedGrade &&
+          resolvedGrade !== 'All' &&
+          resolvedGrade !== 'All Classes' &&
+          resolvedGrade !== 'all'
+        ) {
+          filtered = filtered.filter((s) => s.grade === resolvedGrade);
+        }
+        if (section && section !== 'All' && section !== 'all') {
+          const sec = String(section).trim().toUpperCase();
+          filtered = filtered.filter((s) => String(s.section || 'A').toUpperCase() === sec);
+        }
+        if (feeStatus && feeStatus !== 'all') {
+          const normFee = String(feeStatus).trim().toLowerCase();
+          filtered = filtered.filter((s) => {
+            const paid = Number(s.feeDetails?.amountPaid || 0);
+            const due = Math.max(0, Number(s.feeDetails?.balanceDue || 0));
+            if (normFee === 'paid') return paid > 0 && due <= 0;
+            if (normFee === 'partial') return paid > 0 && due > 0;
+            if (normFee === 'unpaid' || normFee === 'pending') return paid <= 0;
+            return true;
+          });
+        }
+        if (search && String(search).trim()) {
+          const q = String(search).trim().toLowerCase();
+          filtered = filtered.filter(
+            (s) =>
+              (s.studentName || '').toLowerCase().includes(q) ||
+              (s.admissionNumber || '').toLowerCase().includes(q) ||
+              (s.primaryPhone || '').toLowerCase().includes(q) ||
+              (s.fatherName || s.father?.name || '').toLowerCase().includes(q)
+          );
+        }
+
+        const totalRecords = filtered.length;
+        const totalPages = Math.max(1, Math.ceil(totalRecords / limit));
+        const paginated = filtered.slice(skip, skip + limit);
+        const summary = {
+          totalEnrolled: allForYear.length,
+          fullyPaid: paidCount,
+          paid: paidCount,
+          partial: partialCount,
+          unpaid: unpaidCount,
+          partialOrDue: partialCount + unpaidCount,
+          nursery,
+          lkg,
+          ukg,
+          grades1to5,
+        };
+        return res.status(200).json({
+          success: true,
+          academicYear: targetYear,
+          currentAcademicYear,
+          isArchivedYear: true,
+          count: paginated.length,
+          students: paginated,
+          data: paginated,
+          pagination: {
+            page,
+            limit,
+            total: totalRecords,
+            totalRecords,
+            totalPages,
+            hasNextPage: page < totalPages,
+            hasPrevPage: page > 1,
+          },
+          summary,
+          stats: summary,
+        });
+      }
+
+      // Active / Current or Future Academic Year View
       const baseSchoolFilter = {
-        schoolId: new mongoose.Types.ObjectId(schoolId),
+        schoolId: schoolObjectId,
         status: { $in: ['Active', 'Enrolled'] },
       };
-      const filter = { ...baseSchoolFilter };
+
+      // Backward-compatible academicYear filter:
+      // For currentAcademicYear, match explicit year OR legacy missing/null/empty academicYear
+      if (!showAllYears) {
+        if (targetYear === currentAcademicYear) {
+          baseSchoolFilter.$and = [
+            ...(baseSchoolFilter.$and || []),
+            {
+              $or: [
+                { academicYear: { $in: targetAliases } },
+                { academicYear: { $exists: false } },
+                { academicYear: null },
+                { academicYear: '' },
+              ],
+            },
+          ];
+        } else {
+          baseSchoolFilter.academicYear = { $in: targetAliases };
+        }
+      }
+
+      const filter = {
+        ...baseSchoolFilter,
+        ...(baseSchoolFilter.$and ? { $and: [...baseSchoolFilter.$and] } : {}),
+      };
 
       if (resolvedGrade === 'Grade 1-5') {
         filter.grade = { $in: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'] };
@@ -387,9 +631,6 @@ exports.getStudents = async (req, res) => {
       }
       if (section && section !== 'All' && section !== 'all') {
         filter.section = String(section).trim().toUpperCase();
-      }
-      if (academicYear && academicYear !== 'All') {
-        filter.academicYear = academicYear;
       }
 
       if (feeStatus && feeStatus !== 'all') {
@@ -533,6 +774,9 @@ exports.getStudents = async (req, res) => {
 
       return res.status(200).json({
         success: true,
+        academicYear: targetYear,
+        currentAcademicYear,
+        isArchivedYear: false,
         count: students.length,
         students,
         data: students,
@@ -1136,6 +1380,213 @@ exports.exportStudentsCsv = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to export Student Directory CSV report.',
+    });
+  }
+};
+
+/**
+ * POST /api/v1/students/promote
+ * Fee-Cleared Bulk Class Promotion with Zero Arrears Carry-Forward & Immutable Session Archival.
+ */
+exports.promoteStudents = async (req, res) => {
+  try {
+    const dbStatus = getDbStatus();
+    if (!dbStatus.isConnected) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection required for class promotion.',
+      });
+    }
+
+    const schoolId = req.schoolId || req.user?.schoolId || KES_SCHOOL_ID;
+    const {
+      fromYear: rawFromYear,
+      toYear: rawToYear,
+      toGrade,
+      toClass,
+      toSection,
+      newTotalFee,
+      studentActions,
+    } = req.body || {};
+
+    const fromYear = normalizeAcademicYear(rawFromYear, '2026-2027');
+    const toYear = normalizeAcademicYear(rawToYear, '2027-2028');
+    const targetGrade = String(toGrade || toClass || '').trim();
+    const parsedNewFee = Number(newTotalFee);
+
+    if (fromYear === toYear) {
+      return res.status(400).json({
+        success: false,
+        message: 'Target Academic Year must be different from Source Academic Year.',
+      });
+    }
+
+    if (!Array.isArray(studentActions) || studentActions.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select at least one student action to process.',
+      });
+    }
+
+    const hasPromote = studentActions.some((a) => a.action === 'PROMOTE');
+    if (hasPromote && (!targetGrade || !VALID_GRADES.includes(targetGrade))) {
+      return res.status(400).json({
+        success: false,
+        message: `Valid target class (toGrade) is required for promotion. Allowed: ${VALID_GRADES.join(', ')}`,
+      });
+    }
+
+    if (Number.isNaN(parsedNewFee) || parsedNewFee < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'New Academic Year Annual Fee must be a valid non-negative number.',
+      });
+    }
+
+    const ids = studentActions
+      .map((a) => a.studentId)
+      .filter((id) => mongoose.Types.ObjectId.isValid(id));
+
+    const students = await Student.find({
+      _id: { $in: ids },
+      schoolId: new mongoose.Types.ObjectId(schoolId),
+    });
+
+    const studentMap = new Map(students.map((s) => [String(s._id), s]));
+
+    let promotedCount = 0;
+    let retainedCount = 0;
+    let exitedCount = 0;
+    const blockedStudents = [];
+
+    for (const item of studentActions) {
+      const student = studentMap.get(String(item.studentId));
+      if (!student) continue;
+
+      const action = String(item.action || '').toUpperCase();
+      if (!['PROMOTE', 'RETAIN', 'GRADUATE', 'TC_ISSUED'].includes(action)) continue;
+
+      const totalFee = Number(student.feeDetails?.admissionFeeAmount || 0);
+      const paidAmount = Number(student.feeDetails?.amountPaid || 0);
+      const isWaived = student.feeDetails?.paymentStatus === 'Waived / Free Ship';
+      const pendingDue = isWaived
+        ? 0
+        : Math.max(
+            0,
+            student.feeDetails?.balanceDue !== undefined
+              ? Number(student.feeDetails.balanceDue)
+              : totalFee - paidAmount
+          );
+
+      // STRICT FEE-CLEARANCE GATE: Never promote students with pending dues, never carry forward arrears
+      if (action === 'PROMOTE' && pendingDue > 0) {
+        blockedStudents.push({
+          studentId: String(student._id),
+          admissionNumber: student.admissionNumber,
+          studentName: student.studentName,
+          pendingDue,
+        });
+        continue;
+      }
+
+      const mappedHistoryStatus =
+        action === 'PROMOTE'
+          ? 'Promoted'
+          : action === 'RETAIN'
+            ? 'Retained'
+            : action === 'GRADUATE'
+              ? 'Graduated'
+              : 'TC Issued';
+
+      // 1. Archive immutable historical snapshot for fromYear
+      const snapshot = {
+        academicYear: normalizeAcademicYear(student.academicYear || fromYear, fromYear),
+        grade: student.grade,
+        section: student.section || 'A',
+        rollNumber: student.rollNumber || '',
+        totalFee,
+        tuitionFeeAmount: Number(student.feeDetails?.tuitionFeeAmount ?? totalFee),
+        cabFeeAmount: Number(student.feeDetails?.cabFeeAmount ?? 0),
+        paidAmount,
+        balanceDue: pendingDue,
+        paymentStatus: student.feeDetails?.paymentStatus || (pendingDue === 0 ? 'Paid' : 'Partial'),
+        receiptNumber: student.feeDetails?.receiptNumber || '',
+        status: mappedHistoryStatus,
+        paymentLogs: Array.isArray(student.feeDetails?.paymentLogs)
+          ? student.feeDetails.paymentLogs.map((l) => (typeof l.toObject === 'function' ? l.toObject() : l))
+          : [],
+        archivedAt: new Date(),
+      };
+
+      if (!Array.isArray(student.sessionHistory)) {
+        student.sessionHistory = [];
+      }
+      student.sessionHistory.push(snapshot);
+
+      // 2. Apply promotion / retention (Clean Slate — Zero Carry-Forward) or exit
+      if (action === 'PROMOTE' || action === 'RETAIN') {
+        student.academicYear = toYear;
+        if (action === 'PROMOTE') {
+          student.grade = targetGrade;
+          if (toSection && String(toSection).trim()) {
+            student.section = String(toSection).trim().toUpperCase();
+          }
+          promotedCount++;
+        } else {
+          retainedCount++;
+        }
+
+        const cabOptedIn = Boolean(student.transportDetails?.optedIn);
+        const annualCabFee = cabOptedIn ? Math.max(0, Number(student.transportDetails?.annualCabFee || 0)) : 0;
+        const freshCombinedTotal = parsedNewFee + annualCabFee;
+
+        student.feeDetails = {
+          ...(student.feeDetails?.toObject ? student.feeDetails.toObject() : student.feeDetails || {}),
+          tuitionFeeAmount: parsedNewFee,
+          cabFeeAmount: annualCabFee,
+          cabFeePaid: 0,
+          admissionFeeAmount: freshCombinedTotal,
+          amountPaid: 0,
+          balanceDue: freshCombinedTotal,
+          paymentStatus: freshCombinedTotal > 0 ? 'Pending' : 'Paid',
+          receiptNumber: undefined,
+          paymentDate: undefined,
+          paymentLogs: [],
+        };
+
+        if (student.transportDetails) {
+          student.transportDetails.cabFeePaid = 0;
+          student.transportDetails.cabFeeStatus =
+            cabOptedIn && annualCabFee > 0 ? 'Pending' : 'Not_Applicable';
+        }
+        student.status = 'Active';
+      } else {
+        student.status = action === 'GRADUATE' ? 'Graduated' : 'TC Issued';
+        exitedCount++;
+      }
+
+      await student.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      fromYear,
+      toYear,
+      promotedCount,
+      retainedCount,
+      exitedCount,
+      blockedPendingCount: blockedStudents.length,
+      blockedStudents,
+      message:
+        blockedStudents.length > 0
+          ? `Processed ${promotedCount} promoted, ${retainedCount} retained, ${exitedCount} exited. ${blockedStudents.length} student(s) blocked due to pending fees.`
+          : `Successfully processed ${promotedCount} promoted, ${retainedCount} retained, and ${exitedCount} exited student(s) for ${toYear}.`,
+    });
+  } catch (error) {
+    console.error('[StudentController promoteStudents Error]', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to process class promotion.',
     });
   }
 };

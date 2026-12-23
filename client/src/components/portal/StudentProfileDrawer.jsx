@@ -414,6 +414,38 @@ export default function StudentProfileDrawer({
                   </div>
                 )}
               </div>
+              {/* 5. Archived Academic Session History (Immutable Past Years) */}
+              {Array.isArray(st.sessionHistory) && st.sessionHistory.length > 0 && (
+                <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                    <FileCheck className="w-4 h-4 text-brand-gold" />
+                    <span>Archived Academic Session History ({st.sessionHistory.length})</span>
+                  </h4>
+                  <div className="space-y-2">
+                    {st.sessionHistory.map((hist, idx) => (
+                      <div
+                        key={`${hist.academicYear}-${idx}`}
+                        className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-brand-navy">
+                            {hist.academicYear} • {hist.grade}
+                            {hist.section && hist.section !== 'N/A' ? ` (Sec ${hist.section})` : ''}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            Fee: ₹{Number(hist.totalFee || 0).toLocaleString('en-IN')} • Paid: ₹
+                            {Number(hist.paidAmount || 0).toLocaleString('en-IN')}
+                            {hist.receiptNumber ? ` • Receipt: ${hist.receiptNumber}` : ''}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          {hist.status || 'Promoted'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>

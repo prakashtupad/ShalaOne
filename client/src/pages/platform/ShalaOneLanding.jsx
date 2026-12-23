@@ -268,7 +268,7 @@ export default function ShalaOneLanding() {
                   </div>
 
                   {/* Selectable School List (max 3 shown by default; search to find more) */}
-                  <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+                  <div className="shalaone-dropdown-menu max-h-60 overflow-y-auto overscroll-contain divide-y divide-slate-100 border border-slate-100 rounded-xl">
                     {loading ? (
                       <div className="p-4 text-center text-xs text-slate-500">
                         {isKn ? 'ನೋಂದಾಯಿತ ಶಾಲೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ...' : 'Loading registered schools...'}

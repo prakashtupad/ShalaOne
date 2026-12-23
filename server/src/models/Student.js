@@ -410,10 +410,44 @@ const studentSchema = new mongoose.Schema(
       },
     ],
 
+    // 7. Immutable Academic Year Session History (Archived on Promotion / Retention / Exit)
+    sessionHistory: [
+      {
+        academicYear: { type: String, required: true, trim: true },
+        grade: { type: String, required: true, trim: true },
+        section: { type: String, default: 'A', trim: true },
+        rollNumber: { type: String, default: '', trim: true },
+        totalFee: { type: Number, default: 0 },
+        tuitionFeeAmount: { type: Number, default: 0 },
+        cabFeeAmount: { type: Number, default: 0 },
+        paidAmount: { type: Number, default: 0 },
+        balanceDue: { type: Number, default: 0 },
+        paymentStatus: { type: String, default: 'Paid' },
+        receiptNumber: { type: String, default: '' },
+        status: {
+          type: String,
+          enum: ['Promoted', 'Retained', 'Graduated', 'TC Issued'],
+          default: 'Promoted',
+        },
+        paymentLogs: { type: Array, default: [] },
+        archivedAt: { type: Date, default: Date.now },
+      },
+    ],
+
     // Status
     status: {
       type: String,
-      enum: ['Active', 'Enrolled', 'Pending Verification', 'Transferred', 'Alumni', 'Suspended'],
+      enum: [
+        'Active',
+        'Enrolled',
+        'Pending Verification',
+        'Transferred',
+        'Alumni',
+        'Graduated',
+        'TC Issued',
+        'Inactive',
+        'Suspended',
+      ],
       default: 'Active',
       index: true,
     },
@@ -530,5 +564,7 @@ studentSchema.index({ schoolId: 1, 'feeDetails.receiptNumber': 1 }, { unique: tr
 studentSchema.index({ schoolId: 1, primaryPhone: 1 });
 studentSchema.index({ schoolId: 1, status: 1, grade: 1, section: 1, rollNumber: 1 });
 studentSchema.index({ schoolId: 1, grade: 1, section: 1, status: 1 });
+studentSchema.index({ schoolId: 1, academicYear: 1, grade: 1, section: 1, rollNumber: 1 });
+studentSchema.index({ schoolId: 1, 'sessionHistory.academicYear': 1 });
 
 module.exports = mongoose.model('Student', studentSchema);

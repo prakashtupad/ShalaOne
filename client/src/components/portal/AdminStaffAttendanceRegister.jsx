@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import StaffTimesheetDesk from './StaffTimesheetDesk';
 
-const STATUS_OPTIONS = ['Present', 'Late', 'Half Day', 'On Leave', 'Absent'];
+const STATUS_OPTIONS = ['Present', 'On Leave', 'Absent'];
 
 const STATUS_PILL_STYLES = {
   Present: 'bg-emerald-100 text-emerald-800 border-emerald-300',

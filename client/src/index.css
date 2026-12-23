@@ -65,4 +65,26 @@
     border: 1px dashed #D97706;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   }
+
+  /* Global Scrollable Dropdown Menu Constraint (~5–7 visible items with smooth internal scroll) */
+  .shalaone-dropdown-menu {
+    max-height: 240px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  }
+
+  .shalaone-dropdown-menu::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .shalaone-dropdown-menu::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .shalaone-dropdown-menu::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.4);
+    border-radius: 9999px;
+  }
 }

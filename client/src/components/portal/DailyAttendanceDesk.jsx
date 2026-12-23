@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import ScrollableSelect from '../common/ScrollableSelect';
 import { getAbsenteeWhatsAppUrl } from '../../utils/absenteeAlertFormatter';
 
 const GRADES = [
@@ -47,20 +48,6 @@ const STATUS_OPTIONS = [
     shortLabel: 'A',
     activeClass: 'bg-rose-600 text-white border-rose-600 shadow-xs',
     idleClass: 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700',
-  },
-  {
-    value: 'Late',
-    label: 'Late',
-    shortLabel: 'L',
-    activeClass: 'bg-amber-500 text-white border-amber-500 shadow-xs',
-    idleClass: 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50 hover:text-amber-700',
-  },
-  {
-    value: 'Half-Day',
-    label: 'Half-Day',
-    shortLabel: 'HD',
-    activeClass: 'bg-orange-500 text-white border-orange-500 shadow-xs',
-    idleClass: 'bg-white text-slate-600 border-slate-200 hover:bg-orange-50 hover:text-orange-700',
   },
   {
     value: 'Excused_Leave',
@@ -323,35 +310,29 @@ export default function DailyAttendanceDesk() {
               />
             </div>
 
-            <select
+            <ScrollableSelect
               aria-label="Select Class / Grade"
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-[#1A365D] bg-white focus:border-[#1A365D]"
-            >
-              {GRADES.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              options={GRADES.map((g) => ({ value: g, label: g }))}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-[#1A365D] bg-white focus:border-[#1A365D] min-w-[120px]"
+            />
 
-            <select
+            <ScrollableSelect
               aria-label="Select Section"
               value={selectedSection}
               onChange={(e) => setSelectedSection(e.target.value)}
-              className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-[#1A365D] bg-white focus:border-[#1A365D]"
-            >
-              {SECTIONS.map((sec) => (
-                <option key={sec} value={sec}>
-                  {sec === 'ALL'
+              options={SECTIONS.map((sec) => ({
+                value: sec,
+                label:
+                  sec === 'ALL'
                     ? 'All Sections'
                     : sec === 'N/A'
                       ? 'Section N/A'
-                      : `Section ${sec}`}
-                </option>
-              ))}
-            </select>
+                      : `Section ${sec}`,
+              }))}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold text-[#1A365D] bg-white focus:border-[#1A365D] min-w-[125px]"
+            />
 
             <button
               type="button"
@@ -452,7 +433,7 @@ export default function DailyAttendanceDesk() {
         </div>
         <div className="bg-amber-50/70 rounded-xl border border-amber-200 p-3.5 shadow-xs">
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
-            Late / Half-Day / Leave
+            Excused Leave
           </span>
           <div className="text-2xl font-mono font-bold text-amber-800 mt-0.5">
             {counts.other}

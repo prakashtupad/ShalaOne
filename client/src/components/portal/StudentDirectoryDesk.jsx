@@ -21,9 +21,13 @@ import {
   History,
   X,
   CreditCard,
+  Calendar,
+  ArrowUpCircle,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useTenant } from '../../context/TenantContext';
 import {
   printStudentAdmissionSummary,
   printStudentDirectoryTable,
@@ -36,6 +40,8 @@ import PrintableFeeReceipt from './PrintableFeeReceipt';
 import StudentExamMarksModal from './StudentExamMarksModal';
 import PaymentAuditLogTimeline from './PaymentAuditLogTimeline';
 import StudentIdCardModal from './StudentIdCardModal';
+import PromoteClassModal from './PromoteClassModal';
+import ScrollableSelect from '../common/ScrollableSelect';
 
 const GRADE_FILTERS = [
   'All Classes',
@@ -70,13 +76,25 @@ const sortStudentsByAdmNoAsc = (list = []) =>
 export default function StudentDirectoryDesk() {
   const { user, token } = useAuth();
   const { t, language } = useLanguage();
+  const { school } = useTenant();
   const isAdmin =
     user?.role === 'admin' || user?.role === 'school_admin' || user?.role === 'super_admin';
+
+  const currentSchoolSession =
+    school?.currentAcademicYear || school?.cmsContent?.academicYear || '2026-2027';
+  const availableSessions = useMemo(() => {
+    const base = Array.isArray(school?.availableAcademicYears) && school.availableAcademicYears.length > 0
+      ? school.availableAcademicYears
+      : ['2025-2026', '2026-2027', '2027-2028'];
+    return Array.from(new Set([...base, currentSchoolSession]));
+  }, [school?.availableAcademicYears, currentSchoolSession]);
 
   const [allStudents, setAllStudents] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filter Bar States
+  const [academicYearFilter, setAcademicYearFilter] = useState(currentSchoolSession);
+  const [isArchivedYear, setIsArchivedYear] = useState(false);
   const [gradeFilter, setGradeFilter] = useState('All Classes');
   const [sectionFilter, setSectionFilter] = useState('All');
   const [feeStatusFilter, setFeeStatusFilter] = useState('all'); // 'all' | 'paid' | 'partial' | 'unpaid'
@@ -98,6 +116,7 @@ export default function StudentDirectoryDesk() {
 
   // Multi-Step Onboarding Wizard & Full Profile Drawer States
   const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+  const [promoteModalOpen, setPromoteModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [selectedProfileStudent, setSelectedProfileStudent] = useState(null);
   const [paymentModalStudent, setPaymentModalStudent] = useState(null);
@@ -121,7 +140,7 @@ export default function StudentDirectoryDesk() {
   // Reset to page 1 whenever filters or page size change
   useEffect(() => {
     setCurrentPage(1);
-  }, [gradeFilter, sectionFilter, feeStatusFilter, debouncedSearch, rowsPerPage]);
+  }, [academicYearFilter, gradeFilter, sectionFilter, feeStatusFilter, debouncedSearch, rowsPerPage]);
 
   const fetchStudents = useCallback(async () => {
     if (!token) return;
@@ -130,6 +149,7 @@ export default function StudentDirectoryDesk() {
       const params = new URLSearchParams();
       params.set('page', String(currentPage));
       params.set('limit', String(rowsPerPage));
+      if (academicYearFilter) params.set('academicYear', academicYearFilter);
       if (gradeFilter && gradeFilter !== 'All Classes') params.set('grade', gradeFilter);
       if (sectionFilter && sectionFilter !== 'All') params.set('section', sectionFilter);
       if (feeStatusFilter && feeStatusFilter !== 'all') params.set('feeStatus', feeStatusFilter);
@@ -144,6 +164,7 @@ export default function StudentDirectoryDesk() {
       if (res.ok && data.success) {
         const list = sortStudentsByAdmNoAsc(data.students || data.data || []);
         setAllStudents(list);
+        setIsArchivedYear(Boolean(data.isArchivedYear));
         if (data.pagination) {
           setServerPagination(data.pagination);
         } else {
@@ -165,7 +186,16 @@ export default function StudentDirectoryDesk() {
     } finally {
       setLoading(false);
     }
-  }, [token, currentPage, rowsPerPage, gradeFilter, sectionFilter, feeStatusFilter, debouncedSearch]);
+  }, [
+    token,
+    currentPage,
+    rowsPerPage,
+    academicYearFilter,
+    gradeFilter,
+    sectionFilter,
+    feeStatusFilter,
+    debouncedSearch,
+  ]);
 
   // Fetch full single-student document (including full paymentLogs & documents) on demand
   const fetchFullStudentById = useCallback(
@@ -555,8 +585,13 @@ export default function StudentDirectoryDesk() {
               <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#1A365D] leading-tight">
                 {t('portal.studentDirectory')}
               </h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-[#92400E]">
+                <Calendar className="w-3 h-3 text-[#D97706]" />
+                {academicYearFilter}
+              </span>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-[#1A365D]">
-                {allStudents.length} {allStudents.length === 1 ? 'Student' : 'Students'}
+                {serverPagination.totalRecords || allStudents.length}{' '}
+                {(serverPagination.totalRecords || allStudents.length) === 1 ? 'Student' : 'Students'}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
@@ -565,16 +600,28 @@ export default function StudentDirectoryDesk() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={handleOpenNewAdmission}
-                className="inline-flex items-center gap-1.5 bg-[#1A365D] hover:bg-brand-navyDark text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow-sm border border-[#D97706]/40 transition cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-[#D97706]" />
-                <span className="sm:hidden">Add Student</span>
-                <span className="hidden sm:inline">{t('portal.newStudentAdmission')}</span>
-              </button>
+            {isAdmin && !isArchivedYear && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenNewAdmission}
+                  className="inline-flex items-center gap-1.5 bg-[#1A365D] hover:bg-brand-navyDark text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow-sm border border-[#D97706]/40 transition cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5 text-[#D97706]" />
+                  <span className="sm:hidden">Add Student</span>
+                  <span className="hidden sm:inline">{t('portal.newStudentAdmission')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPromoteModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2 rounded-lg shadow-sm transition cursor-pointer"
+                  title="Promote fee-cleared students to the next academic year"
+                >
+                  <ArrowUpCircle className="w-3.5 h-3.5 text-amber-300" />
+                  <span>{language === 'kn' ? 'ವರ್ಗ ಬಡ್ತಿ' : 'Promote Class'}</span>
+                </button>
+              </>
             )}
 
             <button
@@ -753,6 +800,15 @@ export default function StudentDirectoryDesk() {
         </div>
       )}
 
+      {isArchivedYear && (
+        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#D97706] flex-shrink-0" />
+          <span>
+            Viewing Historical Session ({academicYearFilter}) — Past fee ledgers and receipts are locked in read-only mode.
+          </span>
+        </div>
+      )}
+
       {/* Unified Filter Bar (Dropdowns + Quick Class Pills + Search with Clear) */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         {/* Search Input (Top on mobile, Right on desktop) */}
@@ -777,38 +833,47 @@ export default function StudentDirectoryDesk() {
           )}
         </div>
 
-        {/* Class & Section Dropdowns + Quick Class Filter Pills */}
+        {/* Academic Year, Class & Section Dropdowns + Quick Class Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5 lg:pb-0 lg:order-1 lg:flex-wrap">
-          <select
+          <ScrollableSelect
+            aria-label="Filter by Academic Year"
+            value={academicYearFilter}
+            onChange={(e) => setAcademicYearFilter(e.target.value)}
+            options={availableSessions.map((yr) => ({
+              value: yr,
+              label: `${language === 'kn' ? `ಶೈಕ್ಷಣಿಕ ವರ್ಷ: ${yr}` : `Session: ${yr}`}${
+                yr === currentSchoolSession ? ' (Active)' : ''
+              }`,
+            }))}
+            className="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50/60 text-xs font-bold text-[#1A365D] flex-shrink-0 min-w-[165px]"
+          />
+
+          <ScrollableSelect
             aria-label="Filter by Class"
             value={gradeFilter}
             onChange={(e) => setGradeFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-[#1A365D] bg-white flex-shrink-0 cursor-pointer"
-          >
-            {GRADE_FILTERS.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-            <option value="Grade 1-5">Grade 1–5</option>
-          </select>
+            options={[
+              ...GRADE_FILTERS.map((g) => ({ value: g, label: g })),
+              { value: 'Grade 1-5', label: 'Grade 1–5' },
+            ]}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-[#1A365D] bg-white flex-shrink-0 min-w-[125px]"
+          />
 
-          <select
+          <ScrollableSelect
             aria-label="Filter by Section"
             value={sectionFilter}
             onChange={(e) => setSectionFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-[#1A365D] bg-white flex-shrink-0 cursor-pointer"
-          >
-            {SECTIONS.map((sec) => (
-              <option key={sec} value={sec}>
-                {sec === 'All'
+            options={SECTIONS.map((sec) => ({
+              value: sec,
+              label:
+                sec === 'All'
                   ? 'All Sections'
                   : sec === 'N/A'
                     ? 'N/A (Not Applicable)'
-                    : `Sec ${sec}`}
-              </option>
-            ))}
-          </select>
+                    : `Sec ${sec}`,
+            }))}
+            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-[#1A365D] bg-white flex-shrink-0 min-w-[120px]"
+          />
 
           <span className="h-5 w-px bg-slate-200 flex-shrink-0" aria-hidden="true" />
 
@@ -1001,7 +1066,7 @@ export default function StudentDirectoryDesk() {
 
                     {/* Bottom Action Bar */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100">
-                      {isAdmin && (
+                      {isAdmin && !isArchivedYear && (
                         <button
                           type="button"
                           onClick={() => setPaymentModalStudent(st)}
@@ -1083,7 +1148,7 @@ export default function StudentDirectoryDesk() {
                         <Eye className="w-3.5 h-3.5" />
                       </button>
 
-                      {isAdmin && (
+                      {isAdmin && !isArchivedYear && (
                         <button
                           type="button"
                           onClick={() => handleOpenEditStudent(st)}
@@ -1271,6 +1336,7 @@ export default function StudentDirectoryDesk() {
                             )}
 
                             {isAdmin &&
+                              !isArchivedYear &&
                               (!hasPaidAny ? (
                                 <button
                                   type="button"
@@ -1343,7 +1409,7 @@ export default function StudentDirectoryDesk() {
                               <span>Marks</span>
                             </button>
 
-                            {isAdmin && (
+                            {isAdmin && !isArchivedYear && (
                               <>
                                 <button
                                   type="button"
@@ -1415,10 +1481,30 @@ export default function StudentDirectoryDesk() {
           isOpen={onboardingModalOpen}
           isModal={true}
           initialStudent={editingStudent}
+          defaultAcademicYear={academicYearFilter}
           onEnrollmentComplete={handleEnrollmentComplete}
           onClose={() => {
             setOnboardingModalOpen(false);
             setEditingStudent(null);
+          }}
+        />
+      )}
+
+      {/* Fee-Cleared Bulk Class Promotion Wizard */}
+      {promoteModalOpen && isAdmin && (
+        <PromoteClassModal
+          isOpen={promoteModalOpen}
+          defaultFromYear={academicYearFilter}
+          defaultFromGrade={gradeFilter !== 'All Classes' && gradeFilter !== 'Grade 1-5' ? gradeFilter : 'Nursery'}
+          onClose={() => setPromoteModalOpen(false)}
+          onPromotionComplete={(summaryData) => {
+            setFeedback(summaryData.message || 'Class promotion completed successfully.');
+            setTimeout(() => setFeedback(''), 6000);
+            fetchStudents();
+          }}
+          onRecordPayment={(student) => {
+            setPromoteModalOpen(false);
+            setPaymentModalStudent(student);
           }}
         />
       )}
