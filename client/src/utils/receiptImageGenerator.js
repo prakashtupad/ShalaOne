@@ -34,8 +34,18 @@ function roundRectPath(ctx, x, y, w, h, r) {
  */
 export async function generateReceiptImage({
   student,
+  school,
   receiptNo,
   amountPaid,
+  totalFee: passedTotalFee,
+  balanceDue: passedBalanceDue,
+  hasCabFee: passedHasCabFee,
+  tuitionFeeTotal: passedTuitionTotal,
+  tuitionFeePaid: passedTuitionPaid,
+  tuitionFeeDue: passedTuitionDue,
+  cabFeeTotal: passedCabTotal,
+  cabFeePaid: passedCabPaid,
+  cabFeeDue: passedCabDue,
   amountWords,
   paymentMode,
   txnRef,
@@ -46,12 +56,59 @@ export async function generateReceiptImage({
   parentPhone,
   remarks,
 }) {
+  const feeDetails = student?.feeDetails || {};
+  const hasCabFee =
+    passedHasCabFee !== undefined
+      ? Boolean(passedHasCabFee)
+      : Boolean(student?.transportDetails?.optedIn) || Number(feeDetails.cabFeeAmount || 0) > 0;
+  const totalFeeVal =
+    passedTotalFee !== undefined
+      ? Number(passedTotalFee)
+      : Math.max(Number(feeDetails.admissionFeeAmount || amountPaid), amountPaid);
+  const balanceDueVal =
+    passedBalanceDue !== undefined
+      ? Math.max(0, Number(passedBalanceDue))
+      : Math.max(0, Number(feeDetails.balanceDue ?? totalFeeVal - amountPaid));
+  const cabFeeTotal = hasCabFee
+    ? passedCabTotal !== undefined
+      ? Number(passedCabTotal)
+      : Math.max(0, Number(student?.transportDetails?.annualCabFee ?? feeDetails.cabFeeAmount ?? 0))
+    : 0;
+  const cabFeePaid = hasCabFee
+    ? passedCabPaid !== undefined
+      ? Number(passedCabPaid)
+      : Math.min(cabFeeTotal, Number(student?.transportDetails?.cabFeePaid ?? feeDetails.cabFeePaid ?? 0))
+    : 0;
+  const cabFeeDue =
+    passedCabDue !== undefined ? Math.max(0, Number(passedCabDue)) : Math.max(0, cabFeeTotal - cabFeePaid);
+  const tuitionFeeTotal = hasCabFee
+    ? passedTuitionTotal !== undefined
+      ? Number(passedTuitionTotal)
+      : Math.max(0, Number(feeDetails.tuitionFeeAmount || totalFeeVal - cabFeeTotal || 10000))
+    : totalFeeVal;
+  const tuitionFeePaid = hasCabFee
+    ? passedTuitionPaid !== undefined
+      ? Number(passedTuitionPaid)
+      : Math.max(0, amountPaid - cabFeePaid)
+    : amountPaid;
+  const tuitionFeeDue =
+    passedTuitionDue !== undefined
+      ? Math.max(0, Number(passedTuitionDue))
+      : Math.max(0, tuitionFeeTotal - tuitionFeePaid);
+
   const width = 1200;
-  const height = 770;
+  const height = hasCabFee ? 836 : 770;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
+
+  const schoolLogoPath = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl || '/images/logo.jpg';
+  const societyName = (school?.societyName || "KHANATTI EDUCATION SOCIETY'S").toUpperCase();
+  const schoolName = (school?.name || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL').toUpperCase();
+  const schoolAddressLine = `${school?.address || 'Khanatti, Mudalgi Taluk, Belagavi Dist - 591312'}${school?.regNo ? ` | Reg: ${school.regNo}` : ' | Reg: DRBG/SOR/1243/2025-2026'}`;
+  const schoolContactLine = `Phone: ${school?.phone || '+91 77957 70785'}${school?.email ? ` • Email: ${school.email}` : ' • Email: kes2026@gmail.com'}`;
+  const schoolWatermark = (school?.schoolCode || 'KES KHANATTI').replace(/_/g, ' ').toUpperCase();
 
   // 1. Outer Background
   ctx.fillStyle = '#f8fafc';
@@ -72,13 +129,13 @@ export async function generateReceiptImage({
   ctx.stroke();
   ctx.restore();
 
-  // 3. Subtle Center Watermark ("KES KHANATTI")
+  // 3. Subtle Center Watermark
   ctx.save();
   ctx.font = 'bold 82px Georgia, serif';
   ctx.fillStyle = 'rgba(26, 54, 93, 0.045)';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('KES KHANATTI', width / 2, height / 2 + 10);
+  ctx.fillText(schoolWatermark, width / 2, height / 2 + 10);
   ctx.restore();
 
   // 4. Institutional Header
@@ -88,7 +145,11 @@ export async function generateReceiptImage({
 
   // Load and draw circular School Logo
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const logoImg = await loadImage(`${origin}${SCHOOL_INFO.logoUrl || '/images/logo.jpg'}`);
+  const logoSrc =
+    schoolLogoPath.startsWith('http') || schoolLogoPath.startsWith('data:')
+      ? schoolLogoPath
+      : `${origin}${schoolLogoPath}`;
+  const logoImg = await loadImage(logoSrc);
 
   const logoCenterX = innerLeft + 44;
   const logoCenterY = headerTop + 44;
@@ -120,23 +181,19 @@ export async function generateReceiptImage({
 
   ctx.font = 'bold 12px Arial, sans-serif';
   ctx.fillStyle = '#64748b';
-  ctx.fillText("KHANATTI EDUCATION SOCIETY'S", centerX, headerTop + 16);
+  ctx.fillText(societyName, centerX, headerTop + 16);
 
   ctx.font = 'bold 22px Georgia, serif';
   ctx.fillStyle = '#1A365D';
-  ctx.fillText('SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL', centerX, headerTop + 46);
+  ctx.fillText(schoolName, centerX, headerTop + 46);
 
   ctx.font = '13.5px Arial, sans-serif';
   ctx.fillStyle = '#475569';
-  ctx.fillText(
-    'Khanatti, Mudalgi Taluk, Belagavi Dist - 591312 | Reg: DRBG/SOR/1243/2025-2026',
-    centerX,
-    headerTop + 70
-  );
+  ctx.fillText(schoolAddressLine, centerX, headerTop + 70);
 
   ctx.font = '12.5px Arial, sans-serif';
   ctx.fillStyle = '#64748b';
-  ctx.fillText('Phone: +91 77957 70785 • Email: kes2026@gmail.com', centerX, headerTop + 90);
+  ctx.fillText(schoolContactLine, centerX, headerTop + 90);
 
   // Right Copy Badge ("STUDENT / PARENT COPY") - Compact so it never overlaps the header
   const badgeW = 164;
@@ -252,6 +309,8 @@ export async function generateReceiptImage({
 
   const thH = 40;
   const rowH = 64;
+  const cabRowH = hasCabFee ? 64 : 0;
+  const bodyH = rowH + cabRowH;
   const totalH = 44;
 
   // Table Header Background
@@ -260,19 +319,23 @@ export async function generateReceiptImage({
 
   // Total Row Background
   ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(innerLeft, tableTop + thH + rowH, tableW, totalH);
+  ctx.fillRect(innerLeft, tableTop + thH + bodyH, tableW, totalH);
 
   // Table Borders
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 1.2;
-  ctx.strokeRect(innerLeft, tableTop, tableW, thH + rowH + totalH);
+  ctx.strokeRect(innerLeft, tableTop, tableW, thH + bodyH + totalH);
 
   // Horizontal row lines
   ctx.beginPath();
   ctx.moveTo(innerLeft, tableTop + thH);
   ctx.lineTo(innerRight, tableTop + thH);
-  ctx.moveTo(innerLeft, tableTop + thH + rowH);
-  ctx.lineTo(innerRight, tableTop + thH + rowH);
+  if (hasCabFee) {
+    ctx.moveTo(innerLeft, tableTop + thH + rowH);
+    ctx.lineTo(innerRight, tableTop + thH + rowH);
+  }
+  ctx.moveTo(innerLeft, tableTop + thH + bodyH);
+  ctx.lineTo(innerRight, tableTop + thH + bodyH);
   ctx.stroke();
 
   // Vertical column lines
@@ -282,11 +345,11 @@ export async function generateReceiptImage({
 
   ctx.beginPath();
   ctx.moveTo(xPart, tableTop);
-  ctx.lineTo(xPart, tableTop + thH + rowH);
+  ctx.lineTo(xPart, tableTop + thH + bodyH);
   ctx.moveTo(xMode, tableTop);
-  ctx.lineTo(xMode, tableTop + thH + rowH);
+  ctx.lineTo(xMode, tableTop + thH + bodyH);
   ctx.moveTo(xAmt, tableTop);
-  ctx.lineTo(xAmt, tableTop + thH + rowH + totalH);
+  ctx.lineTo(xAmt, tableTop + thH + bodyH + totalH);
   ctx.stroke();
 
   // Header Labels
@@ -302,7 +365,7 @@ export async function generateReceiptImage({
   ctx.textAlign = 'right';
   ctx.fillText('Amount (₹)', innerRight - 14, tableTop + 25);
 
-  // Row 1 Content
+  // Row 1 Content — Admission & Registration / School Tuition Fee
   const r1Y = tableTop + thH;
   ctx.font = '15px Arial, sans-serif';
   ctx.fillStyle = '#0f172a';
@@ -314,23 +377,18 @@ export async function generateReceiptImage({
   ctx.fillStyle = '#0f172a';
   ctx.fillText(`Admission & Registration Fee (AY ${academicYear})`, xPart + 14, r1Y + 26);
 
-  const totalFeeVal = Math.max(
-    Number(student.feeDetails?.admissionFeeAmount || amountPaid),
-    amountPaid
-  );
-  const balanceDueVal = Math.max(
-    0,
-    Number(student.feeDetails?.balanceDue ?? totalFeeVal - amountPaid)
-  );
   ctx.font = '13px Arial, sans-serif';
-  ctx.fillStyle = balanceDueVal > 0 ? '#b45309' : '#64748b';
-  const remarkText =
-    balanceDueVal > 0
-      ? `Total Fee: ₹${totalFeeVal.toFixed(2)} • Balance Due: ₹${balanceDueVal.toFixed(2)}${remarks ? ` • ${remarks}` : ''}`
+  ctx.fillStyle = (hasCabFee ? tuitionFeeDue : balanceDueVal) > 0 ? '#b45309' : '#64748b';
+  const remarkText = hasCabFee
+    ? `Annual School Fee: ₹ ${tuitionFeeTotal.toFixed(2)} • Paid: ₹ ${tuitionFeePaid.toFixed(2)} • ${
+        tuitionFeeDue > 0 ? `Remaining Due: ₹ ${tuitionFeeDue.toFixed(2)}` : 'Paid in Full'
+      }`
+    : balanceDueVal > 0
+      ? `Total Applicable Fee: ₹ ${totalFeeVal.toFixed(2)} • Remaining Balance Due: ₹ ${balanceDueVal.toFixed(2)}${remarks ? ` • ${remarks}` : ''}`
       : remarks
-      ? `Remarks: ${remarks}`
-      : 'Official Admission & Registration Fee Receipt';
-  ctx.fillText(remarkText.slice(0, 75), xPart + 14, r1Y + 48);
+        ? `Remarks: ${remarks}`
+        : 'Official Admission & Registration Fee Receipt';
+  ctx.fillText(remarkText.slice(0, 88), xPart + 14, r1Y + 48);
 
   ctx.font = '14px Arial, sans-serif';
   ctx.fillStyle = '#1e293b';
@@ -342,10 +400,40 @@ export async function generateReceiptImage({
   ctx.textAlign = 'right';
   ctx.font = 'bold 16px monospace';
   ctx.fillStyle = '#0f172a';
-  ctx.fillText(`₹ ${amountPaid.toFixed(2)}`, innerRight - 14, r1Y + 37);
+  ctx.fillText(`₹ ${(hasCabFee ? tuitionFeePaid : amountPaid).toFixed(2)}`, innerRight - 14, r1Y + 37);
+
+  // Row 2 Content — School Cab / Transport Facility Fee (when opted in)
+  if (hasCabFee) {
+    const r2Y = r1Y + rowH;
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.fillText('2', innerLeft + colHashW / 2, r2Y + 36);
+
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(`School Cab / Transport Facility Fee (AY ${academicYear})`, xPart + 14, r2Y + 26);
+
+    ctx.font = '13px Arial, sans-serif';
+    ctx.fillStyle = cabFeeDue > 0 ? '#b45309' : '#047857';
+    const cabSubText = `Annual Cab Fee: ₹ ${cabFeeTotal.toFixed(2)} • Paid: ₹ ${cabFeePaid.toFixed(2)} • ${
+      cabFeeDue > 0 ? `Pending Due: ₹ ${cabFeeDue.toFixed(2)}` : 'Paid in Full'
+    }`;
+    ctx.fillText(cabSubText.slice(0, 88), xPart + 14, r2Y + 48);
+
+    ctx.font = '13.5px monospace';
+    ctx.fillStyle = '#334155';
+    ctx.fillText(student?.transportDetails?.cabNumber || 'School Cab', xMode + 14, r2Y + 37);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(`₹ ${cabFeePaid.toFixed(2)}`, innerRight - 14, r2Y + 37);
+  }
 
   // Total Row Content
-  const totY = r1Y + rowH;
+  const totY = r1Y + bodyH;
   ctx.textAlign = 'right';
   ctx.font = 'bold 14px Arial, sans-serif';
   ctx.fillStyle = '#0f172a';

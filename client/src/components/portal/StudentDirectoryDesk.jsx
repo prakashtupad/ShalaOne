@@ -447,8 +447,18 @@ export default function StudentDirectoryDesk() {
       : '';
 
     const paidAmount = Number(student.feeDetails?.amountPaid || 0);
-    const cabOptedIn = Boolean(student.transportDetails?.optedIn);
-    const annualCabFee = cabOptedIn ? Number(student.transportDetails?.annualCabFee || 0) : 0;
+    const cabOptedIn =
+      Boolean(student.transportDetails?.optedIn) || Number(student.feeDetails?.cabFeeAmount || 0) > 0;
+    const annualCabFee = cabOptedIn
+      ? Math.max(0, Number(student.transportDetails?.annualCabFee ?? student.feeDetails?.cabFeeAmount ?? 0))
+      : 0;
+    const cabPaid = cabOptedIn
+      ? Math.min(
+          annualCabFee,
+          Number(student.transportDetails?.cabFeePaid ?? student.feeDetails?.cabFeePaid ?? 0)
+        )
+      : 0;
+    const cabDue = Math.max(0, annualCabFee - cabPaid);
     const totalFee = Math.max(
       Number(student.feeDetails?.admissionFeeAmount || paidAmount || 500),
       paidAmount,
@@ -458,92 +468,138 @@ export default function StudentDirectoryDesk() {
       0,
       Number(student.feeDetails?.balanceDue ?? totalFee - paidAmount)
     );
+    const tuitionTotal = cabOptedIn
+      ? Math.max(0, Number(student.feeDetails?.tuitionFeeAmount || totalFee - annualCabFee || 10000))
+      : totalFee;
+    const tuitionPaid = cabOptedIn ? Math.max(0, paidAmount - cabPaid) : paidAmount;
+    const tuitionDue = Math.max(0, tuitionTotal - tuitionPaid);
 
-    const portalUrl = 'https://kes-school.vercel.app';
+    const activeSchoolName = school?.name || 'Shri Siddharoodha English Medium School, Khanatti';
+    const activeSchoolNameKn = school?.nameKn || 'ಶ್ರೀ ಸಿದ್ಧಾರೂಢ ಆಂಗ್ಲ ಮಾಧ್ಯಮ ಶಾಲೆ, ಖಾನಟ್ಟಿ';
+    const activeHelpline = school?.phone || '+91 77957 70785';
+    const portalUrl = `https://shalaone.in/school/${school?.slug || 'kes-khanatti'}`;
     let message = '';
 
     if (language === 'kn') {
+      const feeLinesKn = cabOptedIn
+        ? [
+            '',
+            `*1) ಶಾಲಾ / ಪ್ರವೇಶ ಶುಲ್ಕ:*`,
+            `• ವಾರ್ಷಿಕ ಶಾಲಾ ಶುಲ್ಕ: ₹${tuitionTotal.toLocaleString('en-IN')}`,
+            `• ಪಾವತಿಸಿದ ಮೊತ್ತ: ₹${tuitionPaid.toLocaleString('en-IN')}`,
+            `• ಬಾಕಿ ಶುಲ್ಕ: *₹${tuitionDue.toLocaleString('en-IN')}*`,
+            '',
+            `*2) ಶಾಲಾ ಕ್ಯಾಬ್ / ಸಾರಿಗೆ ಶುಲ್ಕ:*`,
+            `• ವಾರ್ಷಿಕ ಕ್ಯಾಬ್ ಶುಲ್ಕ: ₹${annualCabFee.toLocaleString('en-IN')}`,
+            `• ಪಾವತಿಸಿದ ಮೊತ್ತ: ₹${cabPaid.toLocaleString('en-IN')}`,
+            `• ಬಾಕಿ ಕ್ಯಾಬ್ ಶುಲ್ಕ: *₹${cabDue.toLocaleString('en-IN')}*`,
+            '',
+            `• *ಒಟ್ಟು ಪಾವತಿಸಿದ ಮೊತ್ತ:* ₹${paidAmount.toLocaleString('en-IN')}`,
+            `• *ಒಟ್ಟು ಬಾಕಿ:* *₹${balanceDue.toLocaleString('en-IN')}*`,
+          ]
+        : [
+            `• *ಒಟ್ಟು ಶುಲ್ಕ:* ₹${totalFee.toLocaleString('en-IN')}`,
+            `• *ಪಾವತಿಸಿದ ಮೊತ್ತ:* ₹${paidAmount.toLocaleString('en-IN')}`,
+            `• *ಬಾಕಿ ಶುಲ್ಕ:* *₹${balanceDue.toLocaleString('en-IN')}*`,
+          ];
+
       if (balanceDue > 0) {
         message = [
           `ನಮಸ್ಕಾರ ${parentName} ಅವರಿಗೆ,`,
           '',
-          `*ಶ್ರೀ ಸಿದ್ಧಾರೂಢ ಆಂಗ್ಲ ಮಾಧ್ಯಮ ಶಾಲೆ, ಖಾನಟ್ಟಿ* (KES) ವತಿಯಿಂದ ಶುಭಾಶಯಗಳು.`,
+          `*${activeSchoolNameKn}* ವತಿಯಿಂದ ಶುಭಾಶಯಗಳು.`,
           '',
           `ನಿಮ್ಮ ಮಗುವಿನ ಶೈಕ್ಷಣಿಕ ಮತ್ತು ಶುಲ್ಕದ ವಿವರ:`,
           `• *ವಿದ್ಯಾರ್ಥಿ:* ${studentName}`,
           `• *ದಾಖಲಾತಿ ಸಂಖ್ಯೆ:* ${admissionNo}`,
           `• *ತರಗತಿ:* ${className}${rollSuffix}`,
-          `• *ಒಟ್ಟು ಶುಲ್ಕ:* ₹${totalFee.toLocaleString('en-IN')}`,
-          `• *ಪಾವತಿಸಿದ ಮೊತ್ತ:* ₹${paidAmount.toLocaleString('en-IN')}`,
-          `• *ಬಾಕಿ ಶುಲ್ಕ:* *₹${balanceDue.toLocaleString('en-IN')}*`,
+          ...feeLinesKn,
           '',
           `ದಯವಿಟ್ಟು ಬಾಕಿ ಶುಲ್ಕವನ್ನು ಶಾಲಾ ಕಚೇರಿಯಲ್ಲಿ ಪಾವತಿಸಿ. ಡಿಜಿಟಲ್ ರಶೀದಿ, ಹಾಜರಾತಿ ಮತ್ತು ಅಂಕಪಟ್ಟಿಯನ್ನು ಪೋಷಕರ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ನೋಡಬಹುದು:`,
           `🔗 ${portalUrl}`,
           `📱 ಲಾಗಿನ್ ಮೊಬೈಲ್: ${clean10DigitPhone}`,
           '',
-          `ಕಚೇರಿ ಸಹಾಯವಾಣಿ: +91 77957 70785`,
-          `– ಕಚೇರಿ ಆಡಳಿತ ಮಂಡಳಿ, KES ಖಾನಟ್ಟಿ`,
+          `ಕಚೇರಿ ಸಹಾಯವಾಣಿ: ${activeHelpline}`,
         ].join('\n');
       } else {
         message = [
           `ನಮಸ್ಕಾರ ${parentName} ಅವರಿಗೆ,`,
           '',
-          `*ಶ್ರೀ ಸಿದ್ಧಾರೂಢ ಆಂಗ್ಲ ಮಾಧ್ಯಮ ಶಾಲೆ, ಖಾನಟ್ಟಿ* (KES) ಗೆ ಹೃತ್ಪೂರ್ವಕ ಸ್ವಾಗತ!`,
+          `*${activeSchoolNameKn}* ಗೆ ಹೃತ್ಪೂರ್ವಕ ಸ್ವಾಗತ!`,
           '',
           `ನಿಮ್ಮ ಮಗುವಿನ ವಿವರ:`,
           `• *ವಿದ್ಯಾರ್ಥಿ:* ${studentName}`,
           `• *ದಾಖಲಾತಿ ಸಂಖ್ಯೆ:* ${admissionNo}`,
           `• *ತರಗತಿ:* ${className}${rollSuffix}`,
-          `• *ಶುಲ್ಕದ ಸ್ಥಿತಿ:* *ಎಲ್ಲಾ ಶುಲ್ಕ ಪಾವತಿಯಾಗಿದೆ (₹0 ಬಾಕಿ)* ✅`,
+          ...(cabOptedIn ? feeLinesKn : [`• *ಶುಲ್ಕದ ಸ್ಥಿತಿ:* *ಎಲ್ಲಾ ಶುಲ್ಕ ಪಾವತಿಯಾಗಿದೆ (₹0 ಬಾಕಿ)* ✅`]),
           '',
           `ಡಿಜಿಟಲ್ ರಶೀದಿ, ದಿನನಿತ್ಯದ ಹಾಜರಾತಿ, ಹೋಂವರ್ಕ್ ಮತ್ತು ಅಂಕಪಟ್ಟಿಯನ್ನು ಪೋಷಕರ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ವೀಕ್ಷಿಸಿ:`,
           `🔗 ${portalUrl}`,
           `📱 ಲಾಗಿನ್ ಮೊಬೈಲ್: ${clean10DigitPhone}`,
           '',
-          `ಕಚೇರಿ ಸಹಾಯವಾಣಿ: +91 77957 70785`,
-          `– ಕಚೇರಿ ಆಡಳಿತ ಮಂಡಳಿ, KES ಖಾನಟ್ಟಿ`,
+          `ಕಚೇರಿ ಸಹಾಯವಾಣಿ: ${activeHelpline}`,
         ].join('\n');
       }
-    } else if (balanceDue > 0) {
-      message = [
-        `Namaste ${parentName},`,
-        '',
-        `Greetings from *Shri Siddharoodha English Medium School, Khanatti* (KES).`,
-        '',
-        `Here is the academic & fee status for your ward:`,
-        `• *Student:* ${studentName}`,
-        `• *Admission No:* ${admissionNo}`,
-        `• *Class:* ${className}${rollSuffix}`,
-        `• *Total Fee:* ₹${totalFee.toLocaleString('en-IN')}`,
-        `• *Paid:* ₹${paidAmount.toLocaleString('en-IN')}`,
-        `• *Pending Balance Due:* *₹${balanceDue.toLocaleString('en-IN')}*`,
-        '',
-        `Kindly clear the pending fee at the school office. You can also view digital receipts, attendance & marks card on our Parent Portal:`,
-        `🔗 ${portalUrl}`,
-        `📱 Login Mobile: ${clean10DigitPhone}`,
-        '',
-        `Office Helpline: +91 77957 70785`,
-        `– Office Administration, KES Khanatti`,
-      ].join('\n');
     } else {
-      message = [
-        `Namaste ${parentName},`,
-        '',
-        `Warm greetings from *Shri Siddharoodha English Medium School, Khanatti* (KES).`,
-        '',
-        `Here is the active enrollment & Parent Portal access summary for your ward:`,
-        `• *Student:* ${studentName}`,
-        `• *Admission No:* ${admissionNo}`,
-        `• *Class:* ${className}${rollSuffix}`,
-        `• *Fee Status:* *All Fees Cleared (₹0 Due)* ✅`,
-        '',
-        `You can view digital receipts, daily attendance, homework & marks card anytime on our Parent Portal:`,
-        `🔗 ${portalUrl}`,
-        `📱 Login Mobile: ${clean10DigitPhone}`,
-        '',
-        `Office Helpline: +91 77957 70785`,
-        `– Office Administration, KES Khanatti`,
-      ].join('\n');
+      const feeLinesEn = cabOptedIn
+        ? [
+            '',
+            `*1) Admission / School Tuition Fee:*`,
+            `• Annual School Fee: ₹${tuitionTotal.toLocaleString('en-IN')}`,
+            `• Paid: ₹${tuitionPaid.toLocaleString('en-IN')}`,
+            `• Remaining Balance Due: *₹${tuitionDue.toLocaleString('en-IN')}*`,
+            '',
+            `*2) School Cab / Transport Facility Fee:*`,
+            `• Annual Cab Fee: ₹${annualCabFee.toLocaleString('en-IN')}`,
+            `• Paid: ₹${cabPaid.toLocaleString('en-IN')}`,
+            `• Pending Cab Due: *₹${cabDue.toLocaleString('en-IN')}*`,
+            '',
+            `• *Total Amount Received:* ₹${paidAmount.toLocaleString('en-IN')}`,
+            `• *Total Pending Due:* *₹${balanceDue.toLocaleString('en-IN')}*`,
+          ]
+        : [
+            `• *Total Fee:* ₹${totalFee.toLocaleString('en-IN')}`,
+            `• *Paid:* ₹${paidAmount.toLocaleString('en-IN')}`,
+            `• *Pending Balance Due:* *₹${balanceDue.toLocaleString('en-IN')}*`,
+          ];
+
+      if (balanceDue > 0) {
+        message = [
+          `Namaste ${parentName},`,
+          '',
+          `Greetings from *${activeSchoolName}*.`,
+          '',
+          `Here is the academic & fee status for your ward:`,
+          `• *Student:* ${studentName}`,
+          `• *Admission No:* ${admissionNo}`,
+          `• *Class:* ${className}${rollSuffix}`,
+          ...feeLinesEn,
+          '',
+          `Kindly clear the pending fee at the school office. You can also view digital receipts, attendance & marks card on our Parent Portal:`,
+          `🔗 ${portalUrl}`,
+          `📱 Login Mobile: ${clean10DigitPhone}`,
+          '',
+          `Office Helpline: ${activeHelpline}`,
+        ].join('\n');
+      } else {
+        message = [
+          `Namaste ${parentName},`,
+          '',
+          `Warm greetings from *${activeSchoolName}*.`,
+          '',
+          `Here is the active enrollment & Parent Portal access summary for your ward:`,
+          `• *Student:* ${studentName}`,
+          `• *Admission No:* ${admissionNo}`,
+          `• *Class:* ${className}${rollSuffix}`,
+          ...(cabOptedIn ? feeLinesEn : [`• *Fee Status:* *All Fees Cleared (₹0 Due)* ✅`]),
+          '',
+          `You can view digital receipts, daily attendance, homework & marks card anytime on our Parent Portal:`,
+          `🔗 ${portalUrl}`,
+          `📱 Login Mobile: ${clean10DigitPhone}`,
+          '',
+          `Office Helpline: ${activeHelpline}`,
+        ].join('\n');
+      }
     }
 
     const waUrl = `https://wa.me/91${clean10DigitPhone}?text=${encodeURIComponent(message)}`;

@@ -144,6 +144,7 @@ export default function PrintableFeeReceipt({ student, onClose }) {
   const tuitionFeePaid = hasCabFee
     ? Math.max(0, amountPaid - cabFeePaid)
     : amountPaid;
+  const tuitionFeeDue = Math.max(0, tuitionFeeTotal - tuitionFeePaid);
   const amountWords = numberToIndianWords(amountPaid);
   const paymentMode = formatPaymentMethodLabel(feeDetails.paymentMethod);
   const txnRef = feeDetails.transactionId || 'OFFICE-CASH-COUNTER';
@@ -178,8 +179,18 @@ export default function PrintableFeeReceipt({ student, onClose }) {
   const buildImagePayload = async () => {
     return generateReceiptImage({
       student,
+      school,
       receiptNo,
       amountPaid,
+      totalFee,
+      balanceDue,
+      hasCabFee,
+      tuitionFeeTotal,
+      tuitionFeePaid,
+      tuitionFeeDue,
+      cabFeeTotal,
+      cabFeePaid,
+      cabFeeDue,
       amountWords,
       paymentMode,
       txnRef,
@@ -334,8 +345,14 @@ export default function PrintableFeeReceipt({ student, onClose }) {
               <td style="text-align: center;">1</td>
               <td>
                 <strong>Admission &amp; Registration Fee (AY ${academicYear})</strong>
-                ${balanceDue > 0 ? `<div style="font-size: 10px; color: #b45309; font-weight: bold; margin-top: 2px;">Total Applicable Fee: ₹ ${totalFee.toFixed(2)} • Balance Due: ₹ ${balanceDue.toFixed(2)}</div>` : ''}
-                ${feeDetails.remarks ? `<div style="font-size: 10px; color: #475569; margin-top: 2px;">Note: ${feeDetails.remarks}</div>` : ''}
+                ${
+                  hasCabFee
+                    ? `<div style="font-size: 10px; color: #475569; margin-top: 2px;">Annual School Fee: ₹ ${tuitionFeeTotal.toFixed(2)} • Paid: ₹ ${tuitionFeePaid.toFixed(2)} • <strong style="color: ${tuitionFeeDue > 0 ? '#b45309' : '#047857'};">${tuitionFeeDue > 0 ? `Remaining Balance Due: ₹ ${tuitionFeeDue.toFixed(2)}` : 'Paid in Full'}</strong></div>`
+                    : balanceDue > 0
+                      ? `<div style="font-size: 10px; color: #b45309; font-weight: bold; margin-top: 2px;">Total Applicable Fee: ₹ ${totalFee.toFixed(2)} • Remaining Balance Due: ₹ ${balanceDue.toFixed(2)}</div>`
+                      : ''
+                }
+                ${feeDetails.remarks ? `<div style="font-size: 10px; color: #475569; margin-top: 2px;">Remarks: ${feeDetails.remarks}</div>` : ''}
               </td>
               <td style="font-size: 10.5px;">${paymentMode}<br/><span style="font-family: monospace;">${txnRef}</span></td>
               <td style="text-align: right; font-family: monospace; font-weight: bold;">₹ ${(hasCabFee ? tuitionFeePaid : amountPaid).toFixed(2)}</td>
@@ -346,7 +363,7 @@ export default function PrintableFeeReceipt({ student, onClose }) {
                     <td style="text-align: center;">2</td>
                     <td>
                       <strong>School Cab / Transport Facility Fee (AY ${academicYear})</strong>
-                      <br/><span style="font-size: 10px; color: #475569;">Annual Cab Fee: ₹ ${cabFeeTotal.toFixed(2)} • Paid: ₹ ${cabFeePaid.toFixed(2)} • ${cabFeeDue > 0 ? `Pending Due: ₹ ${cabFeeDue.toFixed(2)}` : 'Paid in Full'}</span>
+                      <div style="font-size: 10px; color: #475569; margin-top: 2px;">Annual Cab Fee: ₹ ${cabFeeTotal.toFixed(2)} • Paid: ₹ ${cabFeePaid.toFixed(2)} • <strong style="color: ${cabFeeDue > 0 ? '#b45309' : '#047857'};">${cabFeeDue > 0 ? `Pending Due: ₹ ${cabFeeDue.toFixed(2)}` : 'Paid in Full'}</strong></div>
                     </td>
                     <td style="font-size: 10.5px;">${student.transportDetails?.cabNumber || 'School Cab'}</td>
                     <td style="text-align: right; font-family: monospace; font-weight: bold;">₹ ${cabFeePaid.toFixed(2)}</td>
@@ -717,11 +734,22 @@ export default function PrintableFeeReceipt({ student, onClose }) {
               <td className="border border-slate-300 p-2 text-center">1</td>
               <td className="border border-slate-300 p-2 font-medium">
                 Admission &amp; Registration Fee (AY {academicYear})
-                {balanceDue > 0 && (
-                  <span className="block text-[10.5px] text-amber-800 font-bold mt-0.5">
-                    Total Applicable Fee: ₹ {totalFee.toFixed(2)} • Remaining Balance Due: ₹{' '}
-                    {balanceDue.toFixed(2)}
+                {hasCabFee ? (
+                  <span className="block text-[10px] text-slate-600 font-normal mt-0.5">
+                    Annual School Fee: ₹ {tuitionFeeTotal.toFixed(2)} • Paid: ₹ {tuitionFeePaid.toFixed(2)} •{' '}
+                    <strong className={tuitionFeeDue > 0 ? 'text-amber-800' : 'text-emerald-700'}>
+                      {tuitionFeeDue > 0
+                        ? `Remaining Balance Due: ₹ ${tuitionFeeDue.toFixed(2)}`
+                        : 'Paid in Full'}
+                    </strong>
                   </span>
+                ) : (
+                  balanceDue > 0 && (
+                    <span className="block text-[10.5px] text-amber-800 font-bold mt-0.5">
+                      Total Applicable Fee: ₹ {totalFee.toFixed(2)} • Remaining Balance Due: ₹{' '}
+                      {balanceDue.toFixed(2)}
+                    </span>
+                  )
                 )}
                 {feeDetails.remarks && (
                   <span className="block text-[10px] text-slate-500 font-normal mt-0.5">
