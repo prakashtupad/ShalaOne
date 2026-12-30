@@ -113,7 +113,13 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
   const village =
     student.residentialAddress?.villageOrTown || student.residentialVillage || 'Khanatti';
   const rawPhone = String(
-    student.whatsappNumber || student.primaryPhone || student.father?.mobile || ''
+    student.whatsappNumber ||
+      student.primaryPhone ||
+      student.father?.mobile ||
+      student.father?.mobileNumber ||
+      student.mother?.mobile ||
+      student.parentPhone ||
+      ''
   ).replace(/\D/g, '');
   const clean10Phone =
     rawPhone.length === 12 && rawPhone.startsWith('91')
@@ -288,10 +294,11 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
       }
 
       triggerDownload(imgData.dataUrl, imgData.fileName);
+      window.open(directParentWhatsAppUrl, '_blank', 'noopener,noreferrer');
       setShareFeedback(
         copied
-          ? `Report Card PNG copied & downloaded as "${imgData.fileName}". Click "Open Parent's WhatsApp" below (press Ctrl + V to paste the image too)!`
-          : `Report Card PNG downloaded as "${imgData.fileName}". Click "Open Parent's WhatsApp" below and attach the downloaded image!`
+          ? `Opened Parent's WhatsApp! Report Card PNG is copied to clipboard & saved as "${imgData.fileName}" — press Ctrl + V in WhatsApp to attach the image too.`
+          : `Opened Parent's WhatsApp & downloaded "${imgData.fileName}" — attach the downloaded PNG image in the chat!`
       );
     } catch (err) {
       if (err?.name !== 'AbortError') {
