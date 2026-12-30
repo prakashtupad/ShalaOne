@@ -72,6 +72,31 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
     setShareFeedback('');
   }, [selectedTerm, student?._id]);
 
+  // Pre-generate the Report Card PNG in the background so iOS Safari (iPhone)
+  // can open WhatsApp or invoke navigator.share synchronously within the user tap gesture.
+  useEffect(() => {
+    let cancelled = false;
+    const currentResult = examResults.find((r) => r.term === selectedTerm) || null;
+    const currentSubjects = Array.isArray(currentResult?.subjects) ? currentResult.subjects : [];
+    if (!student || currentSubjects.length === 0) return undefined;
+
+    const timer = setTimeout(async () => {
+      try {
+        const imgData = await buildImagePayload();
+        if (!cancelled) {
+          setGeneratedImg(imgData);
+        }
+      } catch {
+        // Silent background pre-generation failure; will retry on click
+      }
+    }, 60);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedTerm, student?._id, examResults]);
+
   if (!student) return null;
 
   const activeResult = examResults.find((r) => r.term === selectedTerm) || null;
@@ -265,12 +290,48 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
     return false;
   };
 
+  const canNativeShareFile = Boolean(
+    typeof navigator !== 'undefined' &&
+      generatedImg?.file &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [generatedImg.file] })
+  );
+
+  const handleNativeSharePng = async () => {
+    if (!generatedImg?.file || typeof navigator.share !== 'function') return;
+    try {
+      await navigator.share({
+        files: [generatedImg.file],
+        title: `Progress Report Card - ${student.studentName} (${selectedTerm})`,
+      });
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        triggerDownload(generatedImg.dataUrl, generatedImg.fileName);
+      }
+    }
+  };
+
   const handleShareToWhatsApp = async () => {
     setSharingImage(true);
     setShareFeedback('');
+
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const isIOS =
+      /iPhone|iPad|iPod/i.test(ua) ||
+      (typeof navigator !== 'undefined' &&
+        navigator.platform === 'MacIntel' &&
+        navigator.maxTouchPoints > 1);
+
+    // IMPORTANT FOR iOS SAFARI (iPhone):
+    // Open the parent's WhatsApp URL synchronously inside the tap handler BEFORE any `await`,
+    // otherwise Safari's popup/gesture blocker silently drops `window.open` and `navigator.share`.
+    const openedWin = window.open(directParentWhatsAppUrl, '_blank', 'noopener,noreferrer');
+
     try {
-      const imgData = await buildImagePayload();
-      setGeneratedImg(imgData);
+      const imgData = generatedImg || (await buildImagePayload());
+      if (!generatedImg) {
+        setGeneratedImg(imgData);
+      }
 
       let copied = false;
       try {
@@ -279,31 +340,33 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
         copied = false;
       }
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-      if (
-        isMobile &&
-        imgData.file &&
-        navigator.canShare &&
-        navigator.canShare({ files: [imgData.file] })
-      ) {
-        await navigator.share({
-          files: [imgData.file],
-          title: `Progress Report Card - ${student.studentName} (${selectedTerm})`,
-        });
-        return;
+      // On Desktop / Android, also download the PNG automatically.
+      // On iOS Safari, skip auto-download during WhatsApp launch so Safari's download prompt
+      // doesn't interrupt switching to WhatsApp; user can tap "Share PNG Image" or "Download Image".
+      if (!isIOS) {
+        triggerDownload(imgData.dataUrl, imgData.fileName);
       }
 
-      triggerDownload(imgData.dataUrl, imgData.fileName);
-      window.open(directParentWhatsAppUrl, '_blank', 'noopener,noreferrer');
-      setShareFeedback(
-        copied
-          ? `Opened Parent's WhatsApp! Report Card PNG is copied to clipboard & saved as "${imgData.fileName}" — press Ctrl + V in WhatsApp to attach the image too.`
-          : `Opened Parent's WhatsApp & downloaded "${imgData.fileName}" — attach the downloaded PNG image in the chat!`
-      );
+      if (isIOS) {
+        setShareFeedback(
+          openedWin
+            ? `Opened Parent's WhatsApp! You can also tap "Share PNG Image" below to send or save the Report Card image.`
+            : `Report Card ready! Tap "Open Parent's WhatsApp" below to message the parent directly, or "Share PNG Image" to send the PNG.`
+        );
+      } else {
+        setShareFeedback(
+          copied
+            ? `Opened Parent's WhatsApp! Report Card PNG is copied to clipboard & saved as "${imgData.fileName}" — press Ctrl + V in WhatsApp to attach the image too.`
+            : `Opened Parent's WhatsApp & downloaded "${imgData.fileName}" — attach the downloaded PNG image in the chat!`
+        );
+      }
     } catch (err) {
       if (err?.name !== 'AbortError') {
         console.error('Error generating report card image:', err);
       }
+      setShareFeedback(
+        `Tap "Open Parent's WhatsApp" below to send the Report Card directly to the parent.`
+      );
     } finally {
       setSharingImage(false);
     }
@@ -577,7 +640,17 @@ export default function PrintableReportCardModal({ student, onClose, onEditMarks
             <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
             <span>{shareFeedback}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canNativeShareFile && (
+              <button
+                type="button"
+                onClick={handleNativeSharePng}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] cursor-pointer"
+              >
+                <Download className="w-3 h-3" />
+                <span>Share PNG Image</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleCopyPng()}
