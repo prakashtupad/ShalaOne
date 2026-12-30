@@ -47,6 +47,7 @@ function computeLetterGrade(pct) {
  */
 export async function generateProgressReportImage({
   student,
+  school,
   selectedTerm,
   academicYear,
   formattedDate,
@@ -99,13 +100,20 @@ export async function generateProgressReportImage({
   ctx.stroke();
   ctx.restore();
 
-  // 3. Subtle Center Watermark ("KES KHANATTI")
+  const schoolLogoPath = school?.branding?.logoUrl || SCHOOL_INFO.logoUrl || '/images/logo.jpg';
+  const societyName = (school?.societyName || "KHANATTI EDUCATION SOCIETY'S").toUpperCase();
+  const schoolName = (school?.name || 'SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL').toUpperCase();
+  const schoolAddressLine = `${school?.address || 'Khanatti, Mudalgi Taluk, Belagavi Dist - 591312'}${school?.regNo ? ` | Reg: ${school.regNo}` : ' | Reg: DRBG/SOR/1243/2025-2026'}`;
+  const schoolContactLine = `Phone: ${school?.phone || '+91 77957 70785'}${school?.email ? ` • Email: ${school.email}` : ' • Email: kes2026@gmail.com'}`;
+  const schoolWatermark = (school?.schoolCode || 'KES KHANATTI').replace(/_/g, ' ').toUpperCase();
+
+  // 3. Subtle Center Watermark
   ctx.save();
   ctx.font = 'bold 88px Georgia, serif';
   ctx.fillStyle = 'rgba(26, 54, 93, 0.04)';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('KES KHANATTI', width / 2, height / 2);
+  ctx.fillText(schoolWatermark, width / 2, height / 2);
   ctx.restore();
 
   // 4. Institutional Header
@@ -115,7 +123,11 @@ export async function generateProgressReportImage({
 
   // School Logo
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const logoImg = await loadImage(`${origin}${SCHOOL_INFO.logoUrl || '/images/logo.jpg'}`);
+  const logoSrc =
+    schoolLogoPath.startsWith('http') || schoolLogoPath.startsWith('data:')
+      ? schoolLogoPath
+      : `${origin}${schoolLogoPath}`;
+  const logoImg = await loadImage(logoSrc);
 
   const logoCenterX = innerLeft + 42;
   const logoCenterY = headerTop + 42;
@@ -147,23 +159,19 @@ export async function generateProgressReportImage({
 
   ctx.font = 'bold 12px Arial, sans-serif';
   ctx.fillStyle = '#64748b';
-  ctx.fillText("KHANATTI EDUCATION SOCIETY'S", centerX, headerTop + 14);
+  ctx.fillText(societyName, centerX, headerTop + 14);
 
   ctx.font = 'bold 22px Georgia, serif';
   ctx.fillStyle = '#1A365D';
-  ctx.fillText('SHRI SIDDHAROODHA ENGLISH MEDIUM SCHOOL', centerX, headerTop + 42);
+  ctx.fillText(schoolName, centerX, headerTop + 42);
 
   ctx.font = '13px Arial, sans-serif';
   ctx.fillStyle = '#475569';
-  ctx.fillText(
-    'Khanatti, Mudalgi Taluk, Belagavi Dist - 591312 | Reg: DRBG/SOR/1243/2025-2026',
-    centerX,
-    headerTop + 66
-  );
+  ctx.fillText(schoolAddressLine, centerX, headerTop + 66);
 
   ctx.font = '12px Arial, sans-serif';
   ctx.fillStyle = '#64748b';
-  ctx.fillText('Phone: +91 77957 70785 • Email: kes2026@gmail.com', centerX, headerTop + 86);
+  ctx.fillText(schoolContactLine, centerX, headerTop + 86);
 
   // Right Copy Badge ("STUDENT / PARENT COPY") & Date
   const badgeW = 164;

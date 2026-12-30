@@ -24,6 +24,7 @@ import {
   Calendar,
   ArrowUpCircle,
   Lock,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -41,6 +42,7 @@ import StudentExamMarksModal from './StudentExamMarksModal';
 import PaymentAuditLogTimeline from './PaymentAuditLogTimeline';
 import StudentIdCardModal from './StudentIdCardModal';
 import PromoteClassModal from './PromoteClassModal';
+import PrintableReportCardModal from './PrintableReportCardModal';
 import ScrollableSelect from '../common/ScrollableSelect';
 
 const GRADE_FILTERS = [
@@ -122,6 +124,7 @@ export default function StudentDirectoryDesk() {
   const [paymentModalStudent, setPaymentModalStudent] = useState(null);
   const [receiptModalStudent, setReceiptModalStudent] = useState(null);
   const [marksModalStudent, setMarksModalStudent] = useState(null);
+  const [reportCardModalStudent, setReportCardModalStudent] = useState(null);
   const [auditLogModalStudent, setAuditLogModalStudent] = useState(null);
   const [idCardModalStudents, setIdCardModalStudents] = useState(null);
   const [idCardModalTitle, setIdCardModalTitle] = useState('');
@@ -1183,6 +1186,16 @@ export default function StudentDirectoryDesk() {
                         <span>Marks</span>
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+                        title="Print, Download PNG, or Send Progress Report Card to WhatsApp"
+                      >
+                        <FileSpreadsheet className="w-3 h-3 text-indigo-600" />
+                        <span>Report Card</span>
+                      </button>
+
                       {isAdmin && (hasPaidAny || paymentLogsCount > 0) && (
                         <button
                           type="button"
@@ -1465,6 +1478,16 @@ export default function StudentDirectoryDesk() {
                               <span>Marks</span>
                             </button>
 
+                            <button
+                              type="button"
+                              onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition cursor-pointer"
+                              title="Print, Download PNG, or Send Progress Report Card to WhatsApp"
+                            >
+                              <FileSpreadsheet className="w-3 h-3 text-indigo-600" />
+                              <span>Report Card</span>
+                            </button>
+
                             {isAdmin && !isArchivedYear && (
                               <>
                                 <button
@@ -1721,6 +1744,15 @@ export default function StudentDirectoryDesk() {
             setTimeout(() => setFeedback(''), 5000);
             fetchStudents();
           }}
+        />
+      )}
+
+      {/* Printable, Downloadable & WhatsApp-Shareable Official Progress Report Card Modal */}
+      {reportCardModalStudent && (
+        <PrintableReportCardModal
+          student={reportCardModalStudent}
+          onClose={() => setReportCardModalStudent(null)}
+          onEditMarks={(target) => setMarksModalStudent(target)}
         />
       )}
 
