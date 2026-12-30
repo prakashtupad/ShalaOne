@@ -1186,16 +1186,6 @@ export default function StudentDirectoryDesk() {
                         <span>Marks</span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
-                        title="Print, Download PNG, or Send Progress Report Card to WhatsApp"
-                      >
-                        <FileSpreadsheet className="w-3 h-3 text-indigo-600" />
-                        <span>Report Card</span>
-                      </button>
-
                       {isAdmin && (hasPaidAny || paymentLogsCount > 0) && (
                         <button
                           type="button"
@@ -1237,6 +1227,16 @@ export default function StudentDirectoryDesk() {
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
+                        className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center justify-center transition cursor-pointer"
+                        title="Print, Download & Share Progress Report Card"
+                        aria-label={`Report Card for ${st.studentName}`}
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -1262,7 +1262,6 @@ export default function StudentDirectoryDesk() {
                     <th className="py-3 px-4">{t('table.classCol')}</th>
                     <th className="py-3 px-4">{t('table.feeStatus')}</th>
                     <th className="py-3 px-4">{t('table.actions')}</th>
-                    <th className="py-3 px-4">{t('table.parentGuardian')}</th>
                     <th className="py-3 px-4">{t('table.mobile')}</th>
                     <th className="py-3 px-4">{t('table.status')}</th>
                   </tr>
@@ -1478,16 +1477,6 @@ export default function StudentDirectoryDesk() {
                               <span>Marks</span>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold transition cursor-pointer"
-                              title="Print, Download PNG, or Send Progress Report Card to WhatsApp"
-                            >
-                              <FileSpreadsheet className="w-3 h-3 text-indigo-600" />
-                              <span>Report Card</span>
-                            </button>
-
                             {isAdmin && !isArchivedYear && (
                               <>
                                 <button
@@ -1522,14 +1511,17 @@ export default function StudentDirectoryDesk() {
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                             </button>
-                          </div>
-                        </td>
 
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-semibold text-slate-800">{fatherDisplay}</div>
-                          {motherDisplay && (
-                            <div className="text-[11px] text-slate-400">{motherDisplay}</div>
-                          )}
+                            <button
+                              type="button"
+                              onClick={() => fetchFullStudentById(st, setReportCardModalStudent)}
+                              className="p-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs inline-flex items-center justify-center transition cursor-pointer"
+                              title="Print, Download & Share Progress Report Card"
+                              aria-label={`Report Card for ${st.studentName}`}
+                            >
+                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
 
                         <td className="py-3 px-4 whitespace-nowrap font-mono font-semibold text-slate-800">
