@@ -62,6 +62,10 @@ export default function AdmissionPaymentModal({
   // Correction mode fields
   const [correctedTotalFee, setCorrectedTotalFee] = useState(10000);
   const [correctedPaidAmount, setCorrectedPaidAmount] = useState(0);
+  const [correctedTuitionFee, setCorrectedTuitionFee] = useState(10000);
+  const [correctedCabFee, setCorrectedCabFee] = useState(0);
+  const [correctedTuitionPaid, setCorrectedTuitionPaid] = useState(0);
+  const [correctedCabPaid, setCorrectedCabPaid] = useState(0);
   const [correctionReason, setCorrectionReason] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState('Cash');
@@ -95,9 +99,33 @@ export default function AdmissionPaymentModal({
             : 10000
           : Math.max(rawPrevTotal, prevPaid);
       const prevBalance = Math.max(0, resolvedTotal - prevPaid);
+      const studentHasCab =
+        Boolean(student.transportDetails?.optedIn) ||
+        Number(student.feeDetails?.cabFeeAmount || 0) > 0;
+      const resolvedCabTotal = studentHasCab ? Math.max(0, currentCab) : 0;
+      const resolvedCabPaid = studentHasCab
+        ? Math.min(
+            resolvedCabTotal,
+            Math.max(
+              0,
+              Number(student.transportDetails?.cabFeePaid ?? student.feeDetails?.cabFeePaid ?? 0)
+            )
+          )
+        : 0;
+      const resolvedTuitionTotal = studentHasCab
+        ? Math.max(0, currentTuition)
+        : resolvedTotal;
+      const resolvedTuitionPaid = Math.min(
+        resolvedTuitionTotal,
+        Math.max(0, prevPaid - resolvedCabPaid)
+      );
 
       setCorrectedTotalFee(resolvedTotal);
       setCorrectedPaidAmount(prevPaid);
+      setCorrectedTuitionFee(resolvedTuitionTotal);
+      setCorrectedCabFee(resolvedCabTotal);
+      setCorrectedTuitionPaid(resolvedTuitionPaid);
+      setCorrectedCabPaid(resolvedCabPaid);
       setCorrectionReason('');
 
       if (prevPaid > 0 && prevBalance > 0) {
@@ -219,6 +247,8 @@ export default function AdmissionPaymentModal({
         const newBal = Math.max(0, newTotal - newPaid);
         setTotalFeeAmount(newTotal);
         setCorrectedTotalFee(newTotal);
+        setCorrectedTuitionFee(parsedTuition);
+        setCorrectedCabFee(annualCabFee);
         if (newPaid > 0 && newBal > 0) {
           setCollectionMode('remaining');
           setPayingNow(newBal);
@@ -270,6 +300,8 @@ export default function AdmissionPaymentModal({
         const newBal = Math.max(0, newTotal - newPaid);
         setTotalFeeAmount(newTotal);
         setCorrectedTotalFee(newTotal);
+        setCorrectedTuitionFee(tuitionFeeTotal);
+        setCorrectedCabFee(parsed);
         if (newPaid > 0 && newBal > 0) {
           setCollectionMode('remaining');
           setPayingNow(newBal);
@@ -325,8 +357,22 @@ export default function AdmissionPaymentModal({
   const balanceAfterPayment = Math.max(0, effectiveTotalFee - cumulativePaidAfter);
 
   // Calculations for Edit / Correct Previous Amount mode
-  const numericCorrectedTotal = Math.max(0, Number(correctedTotalFee) || 0);
-  const numericCorrectedPaid = Math.max(0, Number(correctedPaidAmount) || 0);
+  const numericCorrectedTuitionTotal = Math.max(0, Number(correctedTuitionFee) || 0);
+  const numericCorrectedCabTotal = hasCabOptIn ? Math.max(0, Number(correctedCabFee) || 0) : 0;
+  const numericCorrectedTuitionPaid = Math.max(0, Number(correctedTuitionPaid) || 0);
+  const numericCorrectedCabPaid = hasCabOptIn ? Math.max(0, Number(correctedCabPaid) || 0) : 0;
+  const correctedTuitionBalanceDue = Math.max(
+    0,
+    numericCorrectedTuitionTotal - numericCorrectedTuitionPaid
+  );
+  const correctedCabBalanceDue = Math.max(0, numericCorrectedCabTotal - numericCorrectedCabPaid);
+
+  const numericCorrectedTotal = hasCabOptIn
+    ? numericCorrectedTuitionTotal + numericCorrectedCabTotal
+    : Math.max(0, Number(correctedTotalFee) || 0);
+  const numericCorrectedPaid = hasCabOptIn
+    ? numericCorrectedTuitionPaid + numericCorrectedCabPaid
+    : Math.max(0, Number(correctedPaidAmount) || 0);
   const correctionDelta = numericCorrectedPaid - existingPaid;
   const correctedBalanceDue = Math.max(0, numericCorrectedTotal - numericCorrectedPaid);
 
@@ -388,8 +434,12 @@ export default function AdmissionPaymentModal({
     } else if (mode === 'correct') {
       setCorrectedTotalFee(existingTotal);
       setCorrectedPaidAmount(existingPaid);
+      setCorrectedTuitionFee(tuitionFeeTotal);
+      setCorrectedCabFee(annualCabFee);
+      setCorrectedTuitionPaid(tuitionFeePaid);
+      setCorrectedCabPaid(cabFeePaid);
       setCorrectionReason('');
-      setTransactionId(student.feeDetails?.transactionId || '');
+      setTransactionId(curStudent.feeDetails?.transactionId || '');
     }
   };
 
@@ -399,19 +449,50 @@ export default function AdmissionPaymentModal({
 
     // Branch A: Edit / Correct Previous Amount -> PUT /api/v1/payments/correct-fee/:studentId
     if (isCorrectionMode) {
-      if (Number.isNaN(Number(correctedTotalFee)) || Number(correctedTotalFee) < 0) {
-        setErrorMsg('Please enter a valid Corrected Total Fee (₹0 or more).');
-        return;
-      }
-      if (
-        Number.isNaN(Number(correctedPaidAmount)) ||
-        Number(correctedPaidAmount) < 0 ||
-        Number(correctedPaidAmount) > numericCorrectedTotal
-      ) {
-        setErrorMsg(
-          `Corrected Paid Amount must be between ₹0 and Total Fee (₹${numericCorrectedTotal.toLocaleString('en-IN')}).`
-        );
-        return;
+      if (hasCabOptIn) {
+        if (Number.isNaN(Number(correctedTuitionFee)) || Number(correctedTuitionFee) < 0) {
+          setErrorMsg('Please enter a valid Corrected School Tuition Fee (₹0 or more).');
+          return;
+        }
+        if (Number.isNaN(Number(correctedCabFee)) || Number(correctedCabFee) < 0) {
+          setErrorMsg('Please enter a valid Corrected School Cab Fee (₹0 or more).');
+          return;
+        }
+        if (
+          Number.isNaN(Number(correctedTuitionPaid)) ||
+          Number(correctedTuitionPaid) < 0 ||
+          Number(correctedTuitionPaid) > numericCorrectedTuitionTotal
+        ) {
+          setErrorMsg(
+            `Corrected School Fee Paid must be between ₹0 and School Tuition Fee (₹${numericCorrectedTuitionTotal.toLocaleString('en-IN')}).`
+          );
+          return;
+        }
+        if (
+          Number.isNaN(Number(correctedCabPaid)) ||
+          Number(correctedCabPaid) < 0 ||
+          Number(correctedCabPaid) > numericCorrectedCabTotal
+        ) {
+          setErrorMsg(
+            `Corrected School Cab Fee Paid must be between ₹0 and School Cab Fee (₹${numericCorrectedCabTotal.toLocaleString('en-IN')}).`
+          );
+          return;
+        }
+      } else {
+        if (Number.isNaN(Number(correctedTotalFee)) || Number(correctedTotalFee) < 0) {
+          setErrorMsg('Please enter a valid Corrected Total Fee (₹0 or more).');
+          return;
+        }
+        if (
+          Number.isNaN(Number(correctedPaidAmount)) ||
+          Number(correctedPaidAmount) < 0 ||
+          Number(correctedPaidAmount) > numericCorrectedTotal
+        ) {
+          setErrorMsg(
+            `Corrected Paid Amount must be between ₹0 and Total Fee (₹${numericCorrectedTotal.toLocaleString('en-IN')}).`
+          );
+          return;
+        }
       }
       if (correctionReason.trim().length < 5) {
         setErrorMsg(
@@ -422,19 +503,33 @@ export default function AdmissionPaymentModal({
 
       setSubmitting(true);
       try {
+        const correctionPayload = hasCabOptIn
+          ? {
+              correctedTotalFee: numericCorrectedTotal,
+              correctedPaidAmount: numericCorrectedPaid,
+              correctedTuitionFee: numericCorrectedTuitionTotal,
+              correctedCabFee: numericCorrectedCabTotal,
+              correctedTuitionPaid: numericCorrectedTuitionPaid,
+              correctedCabPaid: numericCorrectedCabPaid,
+              paymentMethod,
+              transactionId: transactionId.trim(),
+              correctionReason: correctionReason.trim(),
+            }
+          : {
+              correctedTotalFee: numericCorrectedTotal,
+              correctedPaidAmount: numericCorrectedPaid,
+              paymentMethod,
+              transactionId: transactionId.trim(),
+              correctionReason: correctionReason.trim(),
+            };
+
         const response = await fetch(`/api/v1/payments/correct-fee/${student._id}`, {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            correctedTotalFee: numericCorrectedTotal,
-            correctedPaidAmount: numericCorrectedPaid,
-            paymentMethod,
-            transactionId: transactionId.trim(),
-            correctionReason: correctionReason.trim(),
-          }),
+          body: JSON.stringify(correctionPayload),
         });
 
         const rawText = await response.text();
@@ -700,8 +795,11 @@ export default function AdmissionPaymentModal({
                       <div className="font-mono font-bold text-base text-[#1A365D] mt-0.5">
                         ₹{tuitionFeeTotal.toLocaleString('en-IN')}
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        Base annual school fee
+                      <div className="text-[10px] font-mono text-slate-600 mt-0.5">
+                        Paid: ₹{tuitionFeePaid.toLocaleString('en-IN')} • Due:{' '}
+                        <strong className={tuitionFeeDue > 0 ? 'text-red-600' : 'text-emerald-700'}>
+                          ₹{tuitionFeeDue.toLocaleString('en-IN')}
+                        </strong>
                       </div>
                     </>
                   )}
@@ -760,8 +858,11 @@ export default function AdmissionPaymentModal({
                       <div className="font-mono font-bold text-base text-[#1A365D] mt-0.5">
                         + ₹{annualCabFee.toLocaleString('en-IN')}
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        Distance-based transport fee
+                      <div className="text-[10px] font-mono text-slate-600 mt-0.5">
+                        Paid: ₹{cabFeePaid.toLocaleString('en-IN')} • Due:{' '}
+                        <strong className={cabFeeDue > 0 ? 'text-red-600' : 'text-emerald-700'}>
+                          ₹{cabFeeDue.toLocaleString('en-IN')}
+                        </strong>
                       </div>
                     </>
                   )}
@@ -924,86 +1025,258 @@ export default function AdmissionPaymentModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* Corrected Total Fee */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label
-                        htmlFor="correctedTotalFeeInput"
-                        className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
-                      >
-                        Corrected Total Fee (₹) *
-                      </label>
-                      <span className="text-[10px] text-slate-500 font-mono">
-                        Prev: ₹{existingTotal.toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 font-mono font-bold text-slate-500 text-xs">
-                        ₹
-                      </span>
-                      <input
-                        id="correctedTotalFeeInput"
-                        type="number"
-                        min="0"
-                        step="1"
-                        required
-                        value={correctedTotalFee}
-                        onChange={(e) => {
-                          setCorrectedTotalFee(e.target.value);
-                          setErrorMsg('');
-                        }}
-                        className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-sm text-slate-900 bg-white focus:border-[#1A365D]"
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-500 mt-1">
-                      In Words:{' '}
-                      <strong className="text-[#1A365D]">
-                        {numberToIndianWords(numericCorrectedTotal)}
-                      </strong>
-                    </p>
-                  </div>
+                {hasCabOptIn ? (
+                  <div className="space-y-3.5">
+                    {/* Row 1: Applicable Fee Totals (School Tuition + School Cab) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="correctedTuitionFeeInput"
+                            className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                          >
+                            Corrected School Fee (₹) *
+                          </label>
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            Prev: ₹{tuitionFeeTotal.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 font-mono font-bold text-slate-500 text-xs">
+                            ₹
+                          </span>
+                          <input
+                            id="correctedTuitionFeeInput"
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                            value={correctedTuitionFee}
+                            onChange={(e) => {
+                              setCorrectedTuitionFee(e.target.value);
+                              setErrorMsg('');
+                            }}
+                            className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-sm text-slate-900 bg-white focus:border-[#1A365D]"
+                          />
+                        </div>
+                      </div>
 
-                  {/* Corrected Paid Amount */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label
-                        htmlFor="correctedPaidInput"
-                        className="text-[11px] font-bold uppercase tracking-wider text-[#1A365D]"
-                      >
-                        Corrected Paid Amount (₹) *
-                      </label>
-                      <span className="text-[10px] text-amber-800 font-mono font-semibold">
-                        Prev: ₹{existingPaid.toLocaleString('en-IN')}
-                      </span>
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="correctedCabFeeInput"
+                            className="text-[11px] font-bold uppercase tracking-wider text-[#D97706]"
+                          >
+                            Corrected School Cab Fee (₹) *
+                          </label>
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            Prev: ₹{annualCabFee.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 font-mono font-bold text-[#D97706] text-xs">
+                            ₹
+                          </span>
+                          <input
+                            id="correctedCabFeeInput"
+                            type="number"
+                            min="0"
+                            step="1"
+                            required
+                            value={correctedCabFee}
+                            onChange={(e) => {
+                              setCorrectedCabFee(e.target.value);
+                              setErrorMsg('');
+                            }}
+                            className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-amber-300 font-mono font-bold text-sm text-slate-900 bg-white focus:border-[#D97706]"
+                          />
+                        </div>
+                      </div>
                     </div>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 font-mono font-bold text-[#D97706] text-xs">
-                        ₹
-                      </span>
-                      <input
-                        id="correctedPaidInput"
-                        type="number"
-                        min="0"
-                        max={numericCorrectedTotal}
-                        step="1"
-                        required
-                        value={correctedPaidAmount}
-                        onChange={(e) => {
-                          setCorrectedPaidAmount(e.target.value);
-                          setErrorMsg('');
-                        }}
-                        className="w-full pl-7 pr-3 py-1.5 rounded-lg border-2 border-[#D97706] font-mono font-bold text-sm text-[#1A365D] bg-white focus:border-amber-600"
-                      />
+
+                    {/* Row 2: Corrected Paid Amounts (School Tuition Paid + School Cab Paid) with per-field Remaining Due */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="correctedTuitionPaidInput"
+                            className="text-[11px] font-bold uppercase tracking-wider text-[#1A365D]"
+                          >
+                            Corrected School Fee Paid (₹) *
+                          </label>
+                          <span className="text-[10px] text-amber-800 font-mono font-semibold">
+                            Prev: ₹{tuitionFeePaid.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 font-mono font-bold text-[#1A365D] text-xs">
+                            ₹
+                          </span>
+                          <input
+                            id="correctedTuitionPaidInput"
+                            type="number"
+                            min="0"
+                            max={numericCorrectedTuitionTotal}
+                            step="1"
+                            required
+                            value={correctedTuitionPaid}
+                            onChange={(e) => {
+                              setCorrectedTuitionPaid(e.target.value);
+                              setErrorMsg('');
+                            }}
+                            className="w-full pl-7 pr-3 py-1.5 rounded-lg border-2 border-[#1A365D] font-mono font-bold text-sm text-[#1A365D] bg-white focus:border-blue-700"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono">
+                          <span className="text-slate-500">
+                            Applicable: ₹{numericCorrectedTuitionTotal.toLocaleString('en-IN')}
+                          </span>
+                          <span
+                            className={`font-bold px-1.5 py-0.5 rounded ${
+                              correctedTuitionBalanceDue > 0
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {correctedTuitionBalanceDue > 0
+                              ? `Remaining Due: ₹${correctedTuitionBalanceDue.toLocaleString('en-IN')}`
+                              : '✓ School Fee Cleared (₹0)'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label
+                            htmlFor="correctedCabPaidInput"
+                            className="text-[11px] font-bold uppercase tracking-wider text-[#D97706]"
+                          >
+                            Corrected School Cab Paid (₹) *
+                          </label>
+                          <span className="text-[10px] text-amber-800 font-mono font-semibold">
+                            Prev: ₹{cabFeePaid.toLocaleString('en-IN')}
+                          </span>
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 font-mono font-bold text-[#D97706] text-xs">
+                            ₹
+                          </span>
+                          <input
+                            id="correctedCabPaidInput"
+                            type="number"
+                            min="0"
+                            max={numericCorrectedCabTotal}
+                            step="1"
+                            required
+                            value={correctedCabPaid}
+                            onChange={(e) => {
+                              setCorrectedCabPaid(e.target.value);
+                              setErrorMsg('');
+                            }}
+                            className="w-full pl-7 pr-3 py-1.5 rounded-lg border-2 border-[#D97706] font-mono font-bold text-sm text-[#1A365D] bg-white focus:border-amber-600"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between mt-1.5 text-[10px] font-mono">
+                          <span className="text-slate-500">
+                            Applicable: ₹{numericCorrectedCabTotal.toLocaleString('en-IN')}
+                          </span>
+                          <span
+                            className={`font-bold px-1.5 py-0.5 rounded ${
+                              correctedCabBalanceDue > 0
+                                ? 'bg-red-100 text-red-700'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {correctedCabBalanceDue > 0
+                              ? `Remaining Due: ₹${correctedCabBalanceDue.toLocaleString('en-IN')}`
+                              : '✓ Cab Fee Cleared (₹0)'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-[10px] text-slate-500 mt-1">
-                      In Words:{' '}
-                      <strong className="text-[#1A365D]">
-                        {numberToIndianWords(numericCorrectedPaid)}
-                      </strong>
-                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    {/* Corrected Total Fee */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label
+                          htmlFor="correctedTotalFeeInput"
+                          className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                        >
+                          Corrected Total Fee (₹) *
+                        </label>
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          Prev: ₹{existingTotal.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-3 top-2 font-mono font-bold text-slate-500 text-xs">
+                          ₹
+                        </span>
+                        <input
+                          id="correctedTotalFeeInput"
+                          type="number"
+                          min="0"
+                          step="1"
+                          required
+                          value={correctedTotalFee}
+                          onChange={(e) => {
+                            setCorrectedTotalFee(e.target.value);
+                            setErrorMsg('');
+                          }}
+                          className="w-full pl-7 pr-3 py-1.5 rounded-lg border border-slate-300 font-mono font-bold text-sm text-slate-900 bg-white focus:border-[#1A365D]"
+                        />
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        In Words:{' '}
+                        <strong className="text-[#1A365D]">
+                          {numberToIndianWords(numericCorrectedTotal)}
+                        </strong>
+                      </p>
+                    </div>
+
+                    {/* Corrected Paid Amount */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label
+                          htmlFor="correctedPaidInput"
+                          className="text-[11px] font-bold uppercase tracking-wider text-[#1A365D]"
+                        >
+                          Corrected Paid Amount (₹) *
+                        </label>
+                        <span className="text-[10px] text-amber-800 font-mono font-semibold">
+                          Prev: ₹{existingPaid.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-3 top-2 font-mono font-bold text-[#D97706] text-xs">
+                          ₹
+                        </span>
+                        <input
+                          id="correctedPaidInput"
+                          type="number"
+                          min="0"
+                          max={numericCorrectedTotal}
+                          step="1"
+                          required
+                          value={correctedPaidAmount}
+                          onChange={(e) => {
+                            setCorrectedPaidAmount(e.target.value);
+                            setErrorMsg('');
+                          }}
+                          className="w-full pl-7 pr-3 py-1.5 rounded-lg border-2 border-[#D97706] font-mono font-bold text-sm text-[#1A365D] bg-white focus:border-amber-600"
+                        />
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        In Words:{' '}
+                        <strong className="text-[#1A365D]">
+                          {numberToIndianWords(numericCorrectedPaid)}
+                        </strong>
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* Live Recalculation Banner */}
                 <div className="p-3 rounded-lg bg-white border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
@@ -1019,6 +1292,11 @@ export default function AdmissionPaymentModal({
                     Adjustment: {correctionDelta > 0 ? '+' : correctionDelta < 0 ? '-' : ''}₹
                     {Math.abs(correctionDelta).toLocaleString('en-IN')}
                   </span>
+                  {hasCabOptIn && (
+                    <span className="font-bold text-slate-700">
+                      Total Fee: ₹{numericCorrectedTotal.toLocaleString('en-IN')}
+                    </span>
+                  )}
                   <span className="font-bold text-[#1A365D]">
                     New Paid Total: ₹{numericCorrectedPaid.toLocaleString('en-IN')}
                   </span>
@@ -1029,7 +1307,7 @@ export default function AdmissionPaymentModal({
                         : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    New Balance Due: ₹{correctedBalanceDue.toLocaleString('en-IN')}
+                    Total Balance Due: ₹{correctedBalanceDue.toLocaleString('en-IN')}
                   </span>
                 </div>
 

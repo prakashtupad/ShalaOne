@@ -434,6 +434,10 @@ exports.correctFeePayment = async (req, res) => {
     const {
       correctedTotalFee,
       correctedPaidAmount,
+      correctedTuitionFee,
+      correctedCabFee,
+      correctedTuitionPaid,
+      correctedCabPaid,
       paymentMethod,
       transactionId,
       correctionReason,
@@ -476,28 +480,111 @@ exports.correctFeePayment = async (req, res) => {
 
       const oldPaid = Number(student.feeDetails?.amountPaid || 0);
       const oldTotal = Number(student.feeDetails?.admissionFeeAmount || 0);
+      const hasCabOptIn =
+        Boolean(student.transportDetails?.optedIn) ||
+        Number(student.feeDetails?.cabFeeAmount || 0) > 0 ||
+        Number(correctedCabFee || 0) > 0 ||
+        Number(correctedCabPaid || 0) > 0;
+      const oldCabTotal = hasCabOptIn
+        ? Math.max(0, Number(student.transportDetails?.annualCabFee ?? student.feeDetails?.cabFeeAmount ?? 0))
+        : 0;
+      const oldCabPaid = hasCabOptIn
+        ? Math.min(oldCabTotal, Math.max(0, Number(student.transportDetails?.cabFeePaid ?? student.feeDetails?.cabFeePaid ?? 0)))
+        : 0;
+      const oldTuitionTotal = hasCabOptIn
+        ? Math.max(0, Number(student.feeDetails?.tuitionFeeAmount || oldTotal - oldCabTotal || 0))
+        : oldTotal;
+      const oldTuitionPaid = Math.max(0, oldPaid - oldCabPaid);
 
-      const newTotal =
-        correctedTotalFee !== undefined && correctedTotalFee !== ''
-          ? Number(correctedTotalFee)
-          : oldTotal;
-      const newPaid =
-        correctedPaidAmount !== undefined && correctedPaidAmount !== ''
-          ? Number(correctedPaidAmount)
-          : oldPaid;
+      const hasSplitCorrection =
+        hasCabOptIn &&
+        (correctedTuitionFee !== undefined ||
+          correctedCabFee !== undefined ||
+          correctedTuitionPaid !== undefined ||
+          correctedCabPaid !== undefined);
 
-      if (Number.isNaN(newTotal) || newTotal < 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'Corrected Total Fee must be a valid non-negative number.',
-        });
-      }
+      let newTotal;
+      let newPaid;
+      let newTuitionTotal = oldTuitionTotal;
+      let newCabTotal = oldCabTotal;
+      let newTuitionPaid = oldTuitionPaid;
+      let newCabPaid = oldCabPaid;
 
-      if (Number.isNaN(newPaid) || newPaid < 0 || newPaid > newTotal) {
-        return res.status(400).json({
-          success: false,
-          message: `Corrected Paid Amount (₹${newPaid}) must be between ₹0 and Total Fee (₹${newTotal}).`,
-        });
+      if (hasSplitCorrection) {
+        newTuitionTotal =
+          correctedTuitionFee !== undefined && correctedTuitionFee !== ''
+            ? Number(correctedTuitionFee)
+            : oldTuitionTotal;
+        newCabTotal =
+          correctedCabFee !== undefined && correctedCabFee !== ''
+            ? Number(correctedCabFee)
+            : oldCabTotal;
+        newTuitionPaid =
+          correctedTuitionPaid !== undefined && correctedTuitionPaid !== ''
+            ? Number(correctedTuitionPaid)
+            : oldTuitionPaid;
+        newCabPaid =
+          correctedCabPaid !== undefined && correctedCabPaid !== ''
+            ? Number(correctedCabPaid)
+            : oldCabPaid;
+
+        if (Number.isNaN(newTuitionTotal) || newTuitionTotal < 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Corrected School Tuition Fee must be a valid non-negative number.',
+          });
+        }
+        if (Number.isNaN(newCabTotal) || newCabTotal < 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Corrected School Cab Fee must be a valid non-negative number.',
+          });
+        }
+        if (Number.isNaN(newTuitionPaid) || newTuitionPaid < 0 || newTuitionPaid > newTuitionTotal) {
+          return res.status(400).json({
+            success: false,
+            message: `Corrected School Fee Paid (₹${newTuitionPaid}) must be between ₹0 and School Tuition Fee (₹${newTuitionTotal}).`,
+          });
+        }
+        if (Number.isNaN(newCabPaid) || newCabPaid < 0 || newCabPaid > newCabTotal) {
+          return res.status(400).json({
+            success: false,
+            message: `Corrected Cab Fee Paid (₹${newCabPaid}) must be between ₹0 and School Cab Fee (₹${newCabTotal}).`,
+          });
+        }
+
+        newTotal = newTuitionTotal + newCabTotal;
+        newPaid = newTuitionPaid + newCabPaid;
+      } else {
+        newTotal =
+          correctedTotalFee !== undefined && correctedTotalFee !== ''
+            ? Number(correctedTotalFee)
+            : oldTotal;
+        newPaid =
+          correctedPaidAmount !== undefined && correctedPaidAmount !== ''
+            ? Number(correctedPaidAmount)
+            : oldPaid;
+
+        if (Number.isNaN(newTotal) || newTotal < 0) {
+          return res.status(400).json({
+            success: false,
+            message: 'Corrected Total Fee must be a valid non-negative number.',
+          });
+        }
+
+        if (Number.isNaN(newPaid) || newPaid < 0 || newPaid > newTotal) {
+          return res.status(400).json({
+            success: false,
+            message: `Corrected Paid Amount (₹${newPaid}) must be between ₹0 and Total Fee (₹${newTotal}).`,
+          });
+        }
+
+        if (!hasCabOptIn) {
+          newTuitionTotal = newTotal;
+          newCabTotal = 0;
+          newTuitionPaid = newPaid;
+          newCabPaid = 0;
+        }
       }
 
       const balanceDue = Math.max(0, newTotal - newPaid);
@@ -541,8 +628,32 @@ exports.correctFeePayment = async (req, res) => {
         timestamp: now,
       });
 
+      if (hasCabOptIn) {
+        const cabDueAfter = Math.max(0, newCabTotal - newCabPaid);
+        const newCabStatus =
+          newCabTotal <= 0
+            ? 'Not_Applicable'
+            : cabDueAfter === 0
+              ? 'Paid'
+              : newCabPaid > 0
+                ? 'Partial'
+                : 'Pending';
+
+        student.transportDetails = {
+          ...(student.transportDetails ? student.transportDetails.toObject?.() || student.transportDetails : {}),
+          optedIn: Boolean(student.transportDetails?.optedIn) || newCabTotal > 0,
+          annualCabFee: newCabTotal,
+          cabFeePaid: newCabPaid,
+          cabFeeDue: cabDueAfter,
+          cabFeeStatus: newCabStatus,
+        };
+      }
+
       student.feeDetails = {
         ...(student.feeDetails ? student.feeDetails.toObject?.() || student.feeDetails : {}),
+        tuitionFeeAmount: newTuitionTotal,
+        cabFeeAmount: newCabTotal,
+        cabFeePaid: newCabPaid,
         admissionFeeAmount: newTotal,
         amountPaid: newPaid,
         balanceDue,
@@ -584,13 +695,58 @@ exports.correctFeePayment = async (req, res) => {
 
     const oldPaid = Number(memStudent.feeDetails?.amountPaid || 0);
     const oldTotal = Number(memStudent.feeDetails?.admissionFeeAmount || 0);
+    const hasCabOptIn =
+      Boolean(memStudent.transportDetails?.optedIn) ||
+      Number(memStudent.feeDetails?.cabFeeAmount || 0) > 0 ||
+      Number(correctedCabFee || 0) > 0 ||
+      Number(correctedCabPaid || 0) > 0;
+    const oldCabTotal = hasCabOptIn
+      ? Math.max(0, Number(memStudent.transportDetails?.annualCabFee ?? memStudent.feeDetails?.cabFeeAmount ?? 0))
+      : 0;
+    const oldCabPaid = hasCabOptIn
+      ? Math.min(oldCabTotal, Math.max(0, Number(memStudent.transportDetails?.cabFeePaid ?? memStudent.feeDetails?.cabFeePaid ?? 0)))
+      : 0;
+    const oldTuitionTotal = hasCabOptIn
+      ? Math.max(0, Number(memStudent.feeDetails?.tuitionFeeAmount || oldTotal - oldCabTotal || 0))
+      : oldTotal;
+    const oldTuitionPaid = Math.max(0, oldPaid - oldCabPaid);
 
-    const newTotal =
-      correctedTotalFee !== undefined && correctedTotalFee !== ''
+    const hasSplitCorrection =
+      hasCabOptIn &&
+      (correctedTuitionFee !== undefined ||
+        correctedCabFee !== undefined ||
+        correctedTuitionPaid !== undefined ||
+        correctedCabPaid !== undefined);
+
+    const newTuitionTotal = hasSplitCorrection
+      ? correctedTuitionFee !== undefined && correctedTuitionFee !== ''
+        ? Number(correctedTuitionFee)
+        : oldTuitionTotal
+      : oldTuitionTotal;
+    const newCabTotal = hasSplitCorrection
+      ? correctedCabFee !== undefined && correctedCabFee !== ''
+        ? Number(correctedCabFee)
+        : oldCabTotal
+      : oldCabTotal;
+    const newTuitionPaid = hasSplitCorrection
+      ? correctedTuitionPaid !== undefined && correctedTuitionPaid !== ''
+        ? Number(correctedTuitionPaid)
+        : oldTuitionPaid
+      : oldTuitionPaid;
+    const newCabPaid = hasSplitCorrection
+      ? correctedCabPaid !== undefined && correctedCabPaid !== ''
+        ? Number(correctedCabPaid)
+        : oldCabPaid
+      : oldCabPaid;
+
+    const newTotal = hasSplitCorrection
+      ? newTuitionTotal + newCabTotal
+      : correctedTotalFee !== undefined && correctedTotalFee !== ''
         ? Number(correctedTotalFee)
         : oldTotal;
-    const newPaid =
-      correctedPaidAmount !== undefined && correctedPaidAmount !== ''
+    const newPaid = hasSplitCorrection
+      ? newTuitionPaid + newCabPaid
+      : correctedPaidAmount !== undefined && correctedPaidAmount !== ''
         ? Number(correctedPaidAmount)
         : oldPaid;
 
@@ -606,6 +762,25 @@ exports.correctFeePayment = async (req, res) => {
         success: false,
         message: `Corrected Paid Amount (₹${newPaid}) must be between ₹0 and Total Fee (₹${newTotal}).`,
       });
+    }
+
+    if (hasCabOptIn) {
+      const cabDueAfter = Math.max(0, newCabTotal - newCabPaid);
+      memStudent.transportDetails = {
+        ...(memStudent.transportDetails || {}),
+        optedIn: Boolean(memStudent.transportDetails?.optedIn) || newCabTotal > 0,
+        annualCabFee: newCabTotal,
+        cabFeePaid: newCabPaid,
+        cabFeeDue: cabDueAfter,
+        cabFeeStatus:
+          newCabTotal <= 0
+            ? 'Not_Applicable'
+            : cabDueAfter === 0
+              ? 'Paid'
+              : newCabPaid > 0
+                ? 'Partial'
+                : 'Pending',
+      };
     }
 
     const balanceDue = Math.max(0, newTotal - newPaid);
@@ -652,6 +827,9 @@ exports.correctFeePayment = async (req, res) => {
 
     memStudent.feeDetails = {
       ...(memStudent.feeDetails || {}),
+      tuitionFeeAmount: hasSplitCorrection ? newTuitionTotal : hasCabOptIn ? oldTuitionTotal : newTotal,
+      cabFeeAmount: hasCabOptIn ? newCabTotal : 0,
+      cabFeePaid: hasCabOptIn ? newCabPaid : 0,
       admissionFeeAmount: newTotal,
       amountPaid: newPaid,
       balanceDue,
