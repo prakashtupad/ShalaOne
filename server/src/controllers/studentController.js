@@ -1061,6 +1061,28 @@ exports.updateStudent = async (req, res) => {
       updatePayload.motherName = updatePayload.mother.name;
     }
 
+    // Sync & optimize student photo across both photoUrl and documents.studentPhotoUrl
+    const schoolSlug = req.school?.slug || req.headers['x-school-slug'] || 'platform';
+    const incomingPhoto =
+      updatePayload.documents?.studentPhotoUrl !== undefined
+        ? updatePayload.documents.studentPhotoUrl
+        : updatePayload.photoUrl;
+    if (incomingPhoto !== undefined) {
+      let resolvedPhoto = String(incomingPhoto || '').trim();
+      if (resolvedPhoto.startsWith('data:image/')) {
+        const offloaded = await offloadBase64Image(resolvedPhoto, schoolSlug, 'students');
+        resolvedPhoto = offloaded.url;
+        updatePayload.photoKey = offloaded.storageKey || '';
+        if (updatePayload.documents) {
+          updatePayload.documents.studentPhotoKey = offloaded.storageKey || '';
+        }
+      }
+      updatePayload.photoUrl = resolvedPhoto;
+      if (updatePayload.documents) {
+        updatePayload.documents.studentPhotoUrl = resolvedPhoto;
+      }
+    }
+
     const dbStatus = getDbStatus();
     const explicitTuitionFee = updatePayload.tuitionFeeAmount;
     delete updatePayload.tuitionFeeAmount;

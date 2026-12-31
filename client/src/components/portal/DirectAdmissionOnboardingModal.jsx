@@ -494,15 +494,18 @@ export default function DirectAdmissionOnboardingModal({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-    if (!allowedTypes.includes(file.type)) {
-      setPhotoUploadError('Please select a JPG, PNG, or WebP passport photo.');
+    const isImageFile =
+      (file.type && file.type.startsWith('image/')) ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|jfif|tiff?)$/i.test(file.name || '');
+
+    if (!isImageFile) {
+      setPhotoUploadError('Please select a valid image file (JPG, PNG, WebP, HEIC, etc.).');
       e.target.value = '';
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setPhotoUploadError('Selected image is too large (max 10MB before compression).');
+    if (file.size > 15 * 1024 * 1024) {
+      setPhotoUploadError('Selected image is too large (max 15MB before compression).');
       e.target.value = '';
       return;
     }
@@ -511,11 +514,23 @@ export default function DirectAdmissionOnboardingModal({
     setPhotoUploadError('');
 
     try {
-      const { blob, dataUrl } = await compressImageFile(file, 400, 0.85);
+      let uploadBlob = file;
+      let fallbackDataUrl = '';
+      let uploadFileName = file.name || 'student-photo.jpg';
+
+      try {
+        const compressed = await compressImageFile(file, 400, 0.85);
+        if (compressed?.blob) {
+          uploadBlob = compressed.blob;
+          fallbackDataUrl = compressed.dataUrl || '';
+          uploadFileName = (file.name || 'student-photo.jpg').replace(/\.[^/.]+$/, '') + '.jpg';
+        }
+      } catch {
+        // Fallback: upload original image file directly so server-side Sharp converts it to WebP
+      }
 
       const uploadBody = new FormData();
-      const safeName = (file.name || 'student-photo.jpg').replace(/\.[^/.]+$/, '') + '.jpg';
-      uploadBody.append('photo', blob, safeName);
+      uploadBody.append('photo', uploadBlob, uploadFileName);
 
       const res = await fetch('/api/v1/upload/student-photo', {
         method: 'POST',
@@ -525,12 +540,17 @@ export default function DirectAdmissionOnboardingModal({
         body: uploadBody,
       });
 
-      const data = await res.json();
-      if (res.ok && data.success && data.photoUrl) {
-        updateNested('documents', 'studentPhotoUrl', data.photoUrl);
+      const data = await res.json().catch(() => ({}));
+      const uploadedUrl = data.photoUrl || data.url || '';
+      if (res.ok && data.success && uploadedUrl && !uploadedUrl.startsWith('/uploads/')) {
+        updateNested('documents', 'studentPhotoUrl', uploadedUrl);
+      } else if (fallbackDataUrl) {
+        // Fallback to compressed DataURL so photo still saves and displays cleanly everywhere
+        updateNested('documents', 'studentPhotoUrl', fallbackDataUrl);
+      } else if (uploadedUrl) {
+        updateNested('documents', 'studentPhotoUrl', uploadedUrl);
       } else {
-        // Fallback to compressed DataURL so photo still saves cleanly
-        updateNested('documents', 'studentPhotoUrl', dataUrl);
+        throw new Error(data.message || data.error || 'Could not upload student photo.');
       }
     } catch (err) {
       setPhotoUploadError(err.message || 'Could not process student photo.');
@@ -1107,7 +1127,7 @@ export default function DirectAdmissionOnboardingModal({
                     Student Passport Photo (Optional — Recommended)
                   </h4>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Accepts JPG, PNG, or WebP. Automatically resized to 400×400px and reused on the Digital Student ID Card, Directory, and Parent Portal.
+                    Accepts any image (JPG, PNG, WebP, HEIC, etc.). Automatically optimized to WebP and displayed on the Directory, Digital Student ID Card, and Parent Portal.
                   </p>
                 </div>
 
@@ -1115,7 +1135,7 @@ export default function DirectAdmissionOnboardingModal({
                   <input
                     ref={photoInputRef}
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/*"
                     onChange={handleStudentPhotoChange}
                     className="hidden"
                   />

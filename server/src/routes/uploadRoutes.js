@@ -4,18 +4,21 @@ const router = express.Router();
 const { uploadAsset, uploadStudentPhoto } = require('../controllers/uploadController');
 const { protect, restrictTo } = require('../middleware/auth');
 
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|jfif|tiff?)$/i;
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB max raw upload (compressed to ~20-45KB WebP via Sharp)
+    fileSize: 15 * 1024 * 1024, // 15MB max raw upload (compressed to ~15-45KB WebP via Sharp)
   },
   fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    const mime = String(file.mimetype || '').toLowerCase();
+    const isImageMime = mime.startsWith('image/');
+    const isImageExt = IMAGE_EXT_REGEX.test(file.originalname || '');
+    if (isImageMime || isImageExt) {
       cb(null, true);
     } else {
-      cb(new Error('Only JPG, PNG, and WebP images (up to 5MB) are allowed.'));
+      cb(new Error('Please upload a valid image file (up to 15MB).'));
     }
   },
 });

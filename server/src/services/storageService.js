@@ -103,20 +103,9 @@ async function uploadTenantImage(fileBuffer, schoolSlug, category = 'general', o
     };
   }
 
-  // 2. Local development filesystem fallback (`server/public/uploads/tenants/...`)
-  if (!process.env.VERCEL) {
-    const targetPath = path.join(LOCAL_UPLOADS_ROOT, storageKey);
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fs.writeFileSync(targetPath, optimizedBuffer);
-    return {
-      url: `/uploads/${storageKey}`,
-      storageKey,
-      provider: 'local',
-      sizeBytes: optimizedBuffer.length,
-    };
-  }
-
-  // 3. Serverless fallback when S3_BUCKET is not yet configured (compressed WebP data URL)
+  // 2. Compressed inline WebP Data URL fallback when S3/R2 object storage is not configured.
+  // Avoids ephemeral container disk `/uploads/...` paths on Render/Vercel/Cloudflare Workers
+  // and ensures photos uploaded from local or production render reliably everywhere (~12-30 KB WebP).
   const webpDataUrl = `data:image/webp;base64,${optimizedBuffer.toString('base64')}`;
   return {
     url: webpDataUrl,

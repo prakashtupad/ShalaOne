@@ -1042,9 +1042,10 @@ export default function StudentDirectoryDesk() {
                           {st.admissionNumber}
                         </span>
 
-                        {st.documents?.studentPhotoUrl ? (
+                        {(st.documents?.studentPhotoUrl || st.photoUrl) &&
+                        !(st.documents?.studentPhotoUrl || st.photoUrl).startsWith('/uploads/') ? (
                           <img
-                            src={st.documents.studentPhotoUrl}
+                            src={st.documents?.studentPhotoUrl || st.photoUrl}
                             alt={st.studentName}
                             className="w-11 h-11 rounded-full object-cover object-top border-2 border-[#D97706] shadow-sm flex-shrink-0 bg-slate-100"
                           />
@@ -1301,9 +1302,10 @@ export default function StudentDirectoryDesk() {
                             onClick={() => setSelectedProfileStudent(st)}
                             className="inline-flex items-center gap-2 font-bold text-brand-navy hover:text-brand-gold text-xs sm:text-sm text-left transition cursor-pointer"
                           >
-                            {st.documents?.studentPhotoUrl ? (
+                            {(st.documents?.studentPhotoUrl || st.photoUrl) &&
+                            !(st.documents?.studentPhotoUrl || st.photoUrl).startsWith('/uploads/') ? (
                               <img
-                                src={st.documents.studentPhotoUrl}
+                                src={st.documents?.studentPhotoUrl || st.photoUrl}
                                 alt={st.studentName}
                                 className="w-7 h-7 rounded-full object-cover border border-[#D97706] flex-shrink-0 bg-slate-100"
                               />
